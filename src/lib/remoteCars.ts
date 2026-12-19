@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import { MercatorCoordinate } from 'maplibre-gl';
+import { buildCar, disposeCar } from './car';
+import type { RoomClient, PlayerState } from './multiplayer';
+
+type RemoteCar={car:THREE.Group;wheels:THREE.Object3D[];state:PlayerState;brake?:THREE.MeshStandardMaterial};
+export class RemoteCars {
+  private cars=new Map<string,RemoteCar>();
+  constructor(privateClient:RoomClient){this.client=privateClient;}
+  private client:RoomClient;
+  update(scene:THREE.Scene,origin:MercatorCoordinate,scale:number,dt:number){
+    const peers=this.client.getSnapshot().peers;
+    for(const [id,item] of this.cars){if(!peers.some(p=>p.id===id)){scene.remove(item.car);disposeCar(item.car);this.cars.delete(id);}}
+    for(const peer of peers){
+      let item=this.cars.get(peer.id);
+      if(!item){
+        const car=buildCar();car.name=`remote-player:${peer.id}`;
+        const wheels:THREE.Object3D[]=[];let brake:THREE.MeshStandardMaterial|undefined;
+        car.traverse(o=>{
+          if(o.name==='wheel'){o.rotation.order='ZXY';wheels.push(o);}
+          if(o.name==='brake-light' && o instanceof THREE.Mesh)brake=o.material;
+        });
+        item={car,wheels,state:{...peer.state},brake};this.cars.set(peer.id,item);scene.add(car);
+      }
+      const target=peer.state,s=item.state;
+      const jump=Math.hypot(target.lng-s.lng,target.lat-s.lat)>.001;
+      const t=jump?1:1-Math.exp(-14*dt);
+      s.lng+=(target.lng-s.lng)*t;s.lat+=(target.lat-s.lat)*t;
+      const angle=target.heading-s.heading;s.heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*t;
+      const coordinate=MercatorCoordinate.fromLngLat([s.lng,s.lat],0);
+      const x=(coordinate.x-origin.x)/scale,y=-(coordinate.y-origin.y)/scale;
+      item.car.visible=Math.hypot(x,y)<2000;
+      item.car.position.set(x,y,0);item.car.rotation.z=-s.heading;
+      for(const w of item.wheels){if(w.position.y>0)w.rotation.z=-target.wheelAngle;w.rotation.x-=target.speed*dt/.325;}
+      if(item.brake)item.brake.emissiveIntensity=target.braking?2.8:.35;
+    }
+    return this.cars.size>0;
+  }
+  dispose(){for(const item of this.cars.values())disposeCar(item.car);this.cars.clear();}
+}

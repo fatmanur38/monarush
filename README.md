@@ -250,3 +250,41 @@ with OpenStreetMap attribution. Only explicit submissions make requests; results
 are cached in memory. The public demo is for occasional searches and has no
 availability guarantee. For a larger deployment, set `VITE_GEOCODER_URL` to your
 own Photon endpoint. Map tiles and online place search require internet access.
+
+## Two-player rooms
+
+Open **Birlikte sür**, enter a player name and choose **Oda oluştur**. Share the
+invite link, or send the eight-character room code. The second player enters a
+name and chooses **Odaya katıl**; they spawn a few metres behind the first player.
+Each player sees the other Rio, name marker, steering, wheel motion and brake
+lights. **Yanına git** reunites players who have travelled apart. Rooms accept two
+players and are isolated from each other. Cars do not collide with each other.
+Opening the room panel stops your own car. A connection drop removes remote
+cars and starts reconnection; empty rooms expire after about one minute. Server
+restarts clear rooms, so create a new room after a deployment or restart.
+
+The client sends poses at 10 Hz via a same-origin WebSocket (`/multiplayer`).
+`server/rooms.mjs` validates and relays them. Remote cars smooth their movement
+between packets. There is no third-party multiplayer account, database or API
+key. Room state is in server memory; run **one server instance**. Horizontal
+scaling would require shared room state and a pub/sub adapter.
+
+Use Node 22.13+ (`nvm use` selects the version in `.nvmrc`).
+
+```bash
+npm ci
+npm run dev             # Vite also runs the room server
+npm test                # physics, camera, local map and multiplayer tests
+npm run build
+npm start               # production game + WebSocket server, port 3000 or PORT
+```
+
+For friends on different networks, deploy the built game and Node server to a
+public HTTPS **web service**. A static-only deployment cannot run this room
+server. `render.yaml` is a ready-to-deploy Render web-service configuration;
+connect this private repository to Render, then create a Blueprint from it.
+Render must be allowed to read the repository. Its WebSocket support is described
+at https://render.com/docs/websocket. The free plan may sleep; the first load may
+need time to wake up. Both players must use the same deployed URL. The browser
+uses secure `wss://` automatically on HTTPS. Publishing a build alone does not
+make a local `localhost` invite reachable over the internet.

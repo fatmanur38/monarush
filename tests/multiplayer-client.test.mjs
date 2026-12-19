@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { WebSocket } from 'ws';
+import { attachRooms } from '../server/rooms.mjs';
+import { RoomClient } from '../src/lib/multiplayer.ts';
+
+const state={lng:35.5,lat:38.72,heading:.5,speed:0,wheelAngle:0,braking:false};
+function wait(client,predicate){
+  if(predicate(client.getSnapshot()))return Promise.resolve(client.getSnapshot());
+  return new Promise((resolve,reject)=>{
+    const stop=client.subscribe(()=>{if(predicate(client.getSnapshot())){clearTimeout(timer);stop();resolve(client.getSnapshot());}});
+    const timer=setTimeout(()=>{stop();reject(new Error('Client state timeout: '+JSON.stringify(client.getSnapshot())));},5000);
+  });
+}
+async function fixture(t){
+  const server=createServer(),rooms=attachRooms(server);server.listen(0,'127.0.0.1');await once(server,'listening');
+  const previousWindow=globalThis.window,previousWebSocket=globalThis.WebSocket;
+  globalThis.window={location:{href:`http://127.0.0.1:${server.address().port}/`}};
+  globalThis.WebSocket=WebSocket;
+  const a=new RoomClient(),b=new RoomClient();a.updateLocal(state);b.updateLocal({...state,lng:20});
+  t.after(async()=>{a.leave();b.leave();rooms.close();await new Promise(r=>server.close(r));globalThis.window=previousWindow;globalThis.WebSocket=previousWebSocket;});
+  return {a,b,rooms};
+}
+
+test('browser client joins at the host, receives movement and clears departed peers',async t=>{
+  const {a,b}=await fixture(t);a.create('A');const host=await wait(a,s=>s.status==='online');
+  b.join('B',host.room);const guest=await wait(b,s=>s.status==='online');
+  assert.ok(Math.abs(guest.spawn.lng-state.lng)<.001,'guest travels to host instead of publishing its old location');
+  assert.equal(b.getLocal().lng,guest.spawn.lng);
+  await wait(a,s=>s.peers.length===1);
+  a.updateLocal({...state,speed:22,lng:35.501});
+  await wait(b,s=>s.peers[0]?.state.speed===22);
+  assert.equal(b.getSnapshot().peers[0].state.lng,35.501);
+  a.leave();await wait(b,s=>s.peers.length===0);
+  assert.equal(a.getSnapshot().status,'offline');
+});
+
+test('interrupted client reconnects to the same room and no stale avatar remains',async t=>{
+  const {a,b,rooms}=await fixture(t);a.create('A');const host=await wait(a,s=>s.status==='online');
+  b.join('B',host.room);await wait(b,s=>s.status==='online');await wait(a,s=>s.peers.length===1);
+  const oldId=b.getSnapshot().id;
+  rooms.rooms.get(host.room).players.get(oldId).ws.close(1012,'Test reconnect');
+  await wait(b,s=>s.status==='reconnecting');
+  await wait(a,s=>s.peers.length===0);
+  const rejoined=await wait(b,s=>s.status==='online');assert.equal(rejoined.room,host.room);assert.notEqual(rejoined.id,oldId);
+  await wait(a,s=>s.peers.length===1);assert.equal(a.getSnapshot().peers[0].id,rejoined.id);
+});
+
+test('missing-room response stays an error until the player chooses a new action',async t=>{
+  const {a}=await fixture(t);a.join('A','DEADBEEF');await wait(a,s=>s.status==='error');
+  await new Promise(r=>setTimeout(r,50));assert.equal(a.getSnapshot().status,'error');
+  a.create('A');await wait(a,s=>s.status==='online');
+});

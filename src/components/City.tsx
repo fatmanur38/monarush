@@ -10,6 +10,8 @@ import LocationSearch from './LocationSearch';
 import StreetView from './StreetView';
 import { loadDistrict } from '../lib/district';
 import { driftAngle } from '../lib/drivePhysics';
+import type { RoomClient } from '../lib/multiplayer';
+import PeerMarkers from './PeerMarkers';
 
 interface Props {
   dest: Destination;
@@ -17,9 +19,10 @@ interface Props {
   onSelect: (dest: Destination) => void;
   paused: boolean;
   onMapReady: (map: maplibregl.Map | null) => void;
+  room: RoomClient;
 }
 
-export default function City({ dest, onBack, onSelect, paused, onMapReady }: Props) {
+export default function City({ dest, onBack, onSelect, paused, onMapReady, room }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
   const [speed, setSpeed] = useState(0);
@@ -83,6 +86,7 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady }: Pro
         map,
         dest.center,
         (s: BikeState) => {
+          room.updateLocal(s);
           setNearSquare(!!district && Math.hypot((s.lng - 35.48785) * 87000, (s.lat - 38.7221) * 111320) < 145);
           const atLandmark =
             dest.landmark &&
@@ -100,7 +104,7 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady }: Pro
       controller2.setSoundEnabled(soundRef.current);
       if (import.meta.env.DEV) (window as unknown as { __bike?: unknown }).__bike = controller2;
       controller2.start();
-      map.addLayer(new AvatarLayer(controller2, district));
+      map.addLayer(new AvatarLayer(controller2, district, room));
       onMapReady(map);
       setReady(map);
     });
@@ -119,15 +123,17 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady }: Pro
       disposed = true;
       onMapReady(null);
       stopBuildings?.();
+      if (controller) room.updateLocal({ ...controller.state, speed: 0, wheelAngle: 0, braking: false });
       controller?.stop();
       controllerRef.current = null;
       map.remove();
     };
-  }, [dest, onMapReady]);
+  }, [dest, onMapReady, room]);
 
   return (
     <div className="view city">
       <div ref={ref} className="map" />
+      {ready && <PeerMarkers map={ready} client={room} />}
 
       {!tour && (
         <div className="top-right">

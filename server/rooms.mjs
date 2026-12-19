@@ -1,0 +1,83 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { WebSocketServer, WebSocket } from 'ws';
+
+export function cleanState(s) {
+  if (!s || !['lng','lat','heading','speed','wheelAngle'].every(k => Number.isFinite(s[k]))) return null;
+  if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>150 || Math.abs(s.wheelAngle)>1.6) return null;
+  return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking};
+}
+
+/** One process owns its two-player rooms. No coordinates are written to disk. */
+export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } = {}) {
+  const rooms=new Map();
+  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
+  const send=(ws,message)=>{if(ws.readyState===WebSocket.OPEN && ws.bufferedAmount<32768)ws.send(JSON.stringify(message));};
+  const peer=p=>({id:p.id,name:p.name,state:p.state});
+  const broadcast=(room,message,except)=>{for(const p of room.players.values())if(p!==except)send(p.ws,message);};
+  function reject(ws,message){send(ws,{type:'error',message});ws.close(1008,'Room request rejected');}
+  const upgrade=(req,socket,head)=>{
+    if(req.url?.split('?')[0]!=='/multiplayer')return;
+    // The browser client always connects to its own host (including via HTTPS proxy).
+    if(req.headers.origin){
+      try {if(new URL(req.headers.origin).host!==req.headers.host){socket.destroy();return;}}
+      catch {socket.destroy();return;}
+    }
+    wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
+  };
+  server.on('upgrade',upgrade);
+  wss.on('connection',ws=>{
+    let player,room,windowStart=Date.now(),messages=0;
+    ws.alive=true;
+    ws.on('pong',()=>{ws.alive=true;});
+    const joinTimeout=setTimeout(()=>ws.close(1008,'Join timeout'),5000);joinTimeout.unref();
+    ws.on('error',()=>{});
+    ws.on('message',raw=>{
+      if(Date.now()-windowStart>=1000){windowStart=Date.now();messages=0;}
+      if(++messages>30){ws.close(1008,'Too many updates');return;}
+      let message;try{message=JSON.parse(raw.toString());}catch{return reject(ws,'Geçersiz mesaj.');}
+      if(!message || typeof message!=='object')return;
+      if(message.type==='join' && !player){
+        const name=typeof message.name==='string'?message.name.trim().slice(0,24):'';
+        if(!name)return reject(ws,'Oyuncu adını yaz.');
+        let code=typeof message.room==='string'?message.room.toUpperCase().trim():'';
+        if(message.create){
+          const state=cleanState(message.state);
+          if(!state)return reject(ws,'Önce sürüşe başla.');
+          if(rooms.size>=500)return reject(ws,'Sunucu dolu, biraz sonra tekrar dene.');
+          do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
+          room={code,players:new Map(),spawn:state,emptySince:0};rooms.set(code,room);
+        }else{
+          if(!/^[A-F0-9]{8}$/.test(code) || !rooms.has(code))return reject(ws,'Oda bulunamadı veya süresi doldu. Yeni bir oda oluşturun.');
+          room=rooms.get(code);
+        }
+        if(room.players.size>=2)return reject(ws,'Bu oda dolu (2/2).');
+        const host=room.players.values().next().value;
+        const spawn={...(host?.state??room.spawn),speed:0,wheelAngle:0,braking:false};
+        // A short gap along the road keeps the two cars visible on arrival.
+        if(host){
+          const separated={...spawn,lat:spawn.lat-8*Math.cos(spawn.heading)/111320,lng:spawn.lng-8*Math.sin(spawn.heading)/(111320*Math.cos(spawn.lat*Math.PI/180))};
+          if(cleanState(separated))Object.assign(spawn,separated);
+        }
+        player={id:randomUUID(),name,state:spawn,ws};
+        room.emptySince=0;room.players.set(player.id,player);clearTimeout(joinTimeout);
+        send(ws,{type:'welcome',room:code,id:player.id,spawn,players:[...room.players.values()].map(peer)});
+        broadcast(room,{type:'joined',player:peer(player)},player);
+      }else if(message.type==='state' && player){
+        const state=cleanState(message.state);if(!state)return;
+        player.state=state;room.spawn=state;
+        broadcast(room,{type:'state',id:player.id,state},player);
+      }
+    });
+    ws.on('close',()=>{
+      clearTimeout(joinTimeout);
+      if(!player)return;
+      room.players.delete(player.id);broadcast(room,{type:'left',id:player.id});
+      if(!room.players.size)room.emptySince=Date.now();
+    });
+  });
+  const heartbeat=setInterval(()=>{
+    for(const ws of wss.clients){if(!ws.alive){ws.terminate();continue;}ws.alive=false;ws.ping();}
+    for(const [code,room] of rooms)if(room.emptySince && Date.now()-room.emptySince>roomTtlMs)rooms.delete(code);
+  },heartbeatMs);heartbeat.unref();
+  return {rooms,close(){clearInterval(heartbeat);server.off('upgrade',upgrade);for(const ws of wss.clients)ws.terminate();wss.close();}};
+}

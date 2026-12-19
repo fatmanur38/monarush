@@ -389,3 +389,32 @@ kbd {
   .square-tour button { padding: 7px 9px; font-size: 12px; }
   .square-tour span { flex: 1; }
 }
+
+.multiplayer { position: fixed; z-index: 18; bottom: 36px; left: 18px; }
+.multiplayer-toggle { border-color: #55cfca80; }
+.room-panel { position: absolute; bottom: 48px; left: 0; width: min(330px,calc(100vw - 36px)); max-height: calc(100dvh - 160px); overflow: auto; padding: 20px; border: 1px solid #48616b; border-radius: 16px; background: #101c2bf5; box-shadow: 0 12px 40px #0006; backdrop-filter: blur(12px); }
+.room-panel h3 { margin: 0 0 12px; font-size: 19px; }
+.room-panel h3 span { float: right; font-size: 11px; color: #74dcd4; padding-top: 5px; }
+.room-panel p { font-size: 13px; line-height: 1.5; color: #c6d5e5; margin: 10px 0 16px; overflow-wrap: anywhere; }
+.room-panel label { display: grid; gap: 7px; color: #c6d5e5; font-size: 12px; margin: 12px 0; }
+.room-panel input { width: 100%; min-width: 0; border: 1px solid #52677d; background: #09121e; border-radius: 8px; padding: 11px; font: inherit; font-size: 14px; color: white; }
+.room-panel button { cursor: pointer; font: inherit; font-size: 13px; }
+.room-primary,.room-secondary { width: 100%; border: 1px solid #547182; padding: 11px; border-radius: 8px; color: white; background: #27394d; }
+.room-primary { background: #146b69; border-color: #40a9a5; }
+.room-panel button:disabled { opacity: .45; cursor: default; }
+.room-panel form { border-top: 1px solid #36475a; margin-top: 18px; padding-top: 5px; }
+.room-code { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 16px; font-size: 12px; color: #abbcd0; }
+.room-code strong { font: bold 23px ui-monospace,monospace; letter-spacing: 2px; color: white; user-select: all; }
+.room-players { list-style: none; padding: 0; margin: 14px 0; }
+.room-players li { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 10px 0; }
+.room-players small { margin-left: auto; color: #9bb2c9; }
+.room-players i { width: 7px; height: 7px; border-radius: 50%; background: #61d8cc; flex-shrink: 0; }
+.room-players button { margin-left: auto; color: #9af1e6; background: transparent; border: 1px solid #477576; padding: 5px 7px; border-radius: 6px; }
+.room-panel .room-error { color: #ffc0a5; margin-bottom: 0; }
+.room-panel .room-feedback { color: #94e8dd; }
+.peer-marker { padding: 5px 9px; border-radius: 7px; background: #115f65ed; border: 1px solid #7cf5ec; color: #fff; font: 600 12px system-ui,sans-serif; box-shadow: 0 2px 10px #0006; pointer-events: none; }
+@media(max-width:640px){
+  .multiplayer { bottom: 60px; left: 12px; }
+  .multiplayer-toggle { font-size: 12px; padding: 8px 10px; }
+  .room-panel { bottom: 44px; max-height: calc(100dvh - 180px); }
+}

@@ -13,6 +13,8 @@ import { TyreTracks } from './tyreTracks';
 
 import { Streetscape } from './streetscape';
 import type { District } from './district';
+import type { RoomClient } from './multiplayer';
+import { RemoteCars } from './remoteCars';
 
 /**
  * A MapLibre custom layer that renders the car into the map's own
@@ -40,10 +42,12 @@ export class AvatarLayer implements CustomLayerInterface {
   private tracks = new TyreTracks();
   private controller: BikeController;
   private lastFrame = 0;
+  private remotes?: RemoteCars;
 
-  constructor(controller: BikeController, district?: District) {
+  constructor(controller: BikeController, district?: District, room?: RoomClient) {
     this.district = district;
     this.controller = controller;
+    if (room) this.remotes = new RemoteCars(room);
   }
 
   onAdd(map: MlMap, gl: WebGLRenderingContext | WebGL2RenderingContext) {
@@ -86,6 +90,7 @@ export class AvatarLayer implements CustomLayerInterface {
     const now = performance.now();
     const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.05) : 0;
     this.lastFrame = now;
+    const hasPeers = this.remotes?.update(this.scene, mc, scale, dt);
     this.tracks.update(mc, scale, s.heading, driftAngle(s) > 0, now);
     for (const w of this.wheels) {
       const front = w.position.y > 0;
@@ -119,10 +124,11 @@ export class AvatarLayer implements CustomLayerInterface {
       this.renderer.clearDepth();
     }
     this.renderer.render(this.scene, this.camera);
-    if (s.speed || this.tracks.mesh.visible) this.map.triggerRepaint();
+    if (s.speed || this.tracks.mesh.visible || hasPeers) this.map.triggerRepaint();
   }
 
   onRemove() {
+    this.remotes?.dispose();
     this.streets?.dispose();
     disposeCar(this.car);
     this.scene.environment?.dispose();
