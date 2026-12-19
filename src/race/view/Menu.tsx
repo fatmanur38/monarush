@@ -1,3 +1,4 @@
+import { Icon, Wordmark } from '../ui/Graphics';
 import { Network } from '../network';
 import { NetworkRoom } from './NetworkRoom';
 import { Race, type Scene } from './Race';
@@ -10,7 +11,8 @@ import type { RoomClient } from '../../lib/multiplayer';
 import './race.css';
 
 export function Menu({
-  garage,carName,
+  garage,
+  carName,
   scene,
   connect = localAdapter,
   room,
@@ -19,7 +21,8 @@ export function Menu({
   toggle,
   ready,
 }: {
-  garage:()=>void;carName:string;
+  garage: () => void;
+  carName: string;
   scene?: Scene;
   connect?: Connect;
   room: RoomClient;
@@ -32,6 +35,7 @@ export function Menu({
   const [name, setName] = useState(sessionStorage.driver || '');
   const [code, setCode] = useState('');
 
+  const [joining, setJoining] = useState(false);
   const [settings, setSettings] = useState(false);
   const [mode, setMode] = useState<'local' | 'testnet'>('local');
   const missing = mode === 'testnet' && !import.meta.env.VITE_MONAD_CONTRACT;
@@ -84,7 +88,7 @@ export function Menu({
     );
   if (link)
     return (
-      <div className="rush">
+      <div className="rush" lang="tr">
         {link.peer && !state.peers.some((p) => p.id === link.peer) ? (
           <main className="cover">
             <section className="panel">
@@ -120,33 +124,36 @@ export function Menu({
       </div>
     );
   return (
-    <main className="rush cover">
+    <main
+      className="rush cover homeScreen"
+      lang="tr"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setJoining(false);
+          setSettings(false);
+        }
+      }}
+    >
       <section>
-        <small>▰ ▰ ▰ KAYSERİ / 01</small>
-        <h1>
-          MONA<i>RUSH</i>
-        </h1>
-        <h3>Every Street Is a Racetrack</h3>
-        <div className="panel">
-          <label>
-            Yarış modu
-            <select
-              value={mode}
-              onChange={(e) =>
-                setMode(e.target.value === 'testnet' ? 'testnet' : 'local')
-              }
-            >
-              <option value="local">YEREL SİMÜLASYON</option>
-              <option value="testnet">Monad Testnet</option>
-            </select>
-          </label>
-          {missing && (
-            <p role="alert">
-              Monad Testnet yapılandırılmadı. Kontrat adresi eksik.
-            </p>
-          )}
-          <label>
-            Oyuncu adı
+        <header className="brand">
+          <small>
+            <span className="stripes" /> Kayseri <em>/</em> Sivas Bulvarı
+          </small>
+          <h1>
+            <Wordmark />
+          </h1>
+          <div className="tagline">Every Street Is a Racetrack.</div>
+        </header>
+        <form
+          className="menuForm"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!disabled && (!joining || code.length === 8)) enter(!joining);
+          }}
+        >
+          <label className="driver">
+            <Icon name="person" size={19} />
+            <span>Oyuncu adı</span>
             <input
               maxLength={24}
               placeholder="Pilot adını yaz"
@@ -157,31 +164,76 @@ export function Menu({
               }}
             />
           </label>
-          <button
-            className="hot"
-            disabled={disabled}
-            onClick={() => enter(true)}
-          >
-            {ready ? 'Oda oluştur  ↗' : 'Kayseri yükleniyor…'}
-          </button>
-          <div className="pair">
-            <input
-              aria-label="Oda kodu"
-              placeholder="Oda kodu"
-              maxLength={8}
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-            />
+          <div className="pair modes" role="group" aria-label="Yarış modu">
             <button
-              disabled={disabled || code.length !== 8}
-              onClick={() => enter(false)}
+              type="button"
+              aria-pressed={mode === 'local'}
+              onClick={() => setMode('local')}
             >
-              Odaya katıl
+              Hızlı yarış<span>Çevrimiçi · Cüzdansız</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'testnet'}
+              onClick={() => setMode('testnet')}
+            >
+              Monad Testnet<span>Zincir üzerinde sabotaj</span>
             </button>
           </div>
+          {missing && <p role="alert">Testnet kontratı yapılandırılmadı.</p>}
+          {joining ? (
+            <>
+              <label className="driver">
+                <Icon name="enter" size={19} />
+                <span>Oda kodu</span>
+                <input
+                  autoFocus
+                  placeholder="8 karakter"
+                  aria-label="Oda kodu"
+                  maxLength={8}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                />
+              </label>
+              <div className="joinActions">
+                <button type="button" onClick={() => setJoining(false)}>
+                  Geri
+                </button>
+                <button
+                  type="submit"
+                  disabled={disabled || code.length !== 8}
+                  className="hot"
+                >
+                  Odaya katıl
+                  <Icon name="arrow" />
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <button
+                type="submit"
+                className="hot createRace"
+                disabled={disabled}
+              >
+                <Icon name="flag" />
+                {ready ? 'Yarış oluştur' : 'Kayseri yükleniyor…'}
+                <Icon name="arrow" />
+              </button>
+              <button
+                type="button"
+                className="joinRace"
+                onClick={() => setJoining(true)}
+              >
+                <Icon name="enter" />
+                Yarışa katıl<span>Oda kodu</span>
+              </button>
+            </>
+          )}
           {state.error && <p role="alert">{state.error}</p>}
+        </form>
+        <div className="menuExtras">
           <button
-            className="hot"
             disabled={!scene || !ready}
             onClick={() =>
               setLink(
@@ -193,25 +245,57 @@ export function Menu({
               )
             }
           >
+            <Icon name="person" size={18} />
             Tek kişilik yarış
           </button>
-          <button onClick={garage}>Garaj · {carName}</button>
-          <button onClick={free}>Serbest sürüş →</button>
-          <div className="pair">
-            <button onClick={() => setSettings(!settings)}>Ayarlar</button>
-            <button onClick={toggle}>Ses {sound ? 'açık' : 'kapalı'}</button>
-          </div>
-          {settings && (
-            <>
-              <label>
-                Motor sesi{' '}
-                <input type="checkbox" checked={sound} onChange={toggle} />
-              </label>
-              <p>WASD sürüş · Space drift · Q/E bakış · V kamera · H korna · L selektör</p>
-            </>
-          )}
+          <button onClick={free}>
+            <Icon name="road" size={18} />
+            Serbest sürüş
+          </button>
         </div>
+        <button className="garageLink" onClick={garage}>
+          <Icon name="car" />
+          Garaj<span>{carName}</span>
+          <Icon name="arrow" size={18} />
+        </button>
       </section>
+      <aside className="utilities">
+        <button
+          onClick={toggle}
+          aria-label={sound ? 'Sesi kapat' : 'Sesi aç'}
+          aria-pressed={sound}
+        >
+          <Icon name={sound ? 'sound' : 'mute'} />
+        </button>
+        <button
+          onClick={() => setSettings(!settings)}
+          aria-expanded={settings}
+          aria-label="Ayarlar"
+        >
+          <Icon name="controls" />
+        </button>
+        {settings && (
+          <div className="panel settings">
+            <label>
+              <input type="checkbox" checked={sound} onChange={toggle} /> Motor
+              sesi
+            </label>
+            <b>Kontroller</b>
+            <span>
+              WASD · Sürüş
+              <br />
+              Space · Drift
+              <br />Q / E · Bakış
+              <br />V · Kamera
+              <br />H · Korna
+              <br />L · Selektör
+              <br />F · Ekipman
+              <br />
+              Shift · Nitro
+            </span>
+          </div>
+        )}
+      </aside>
     </main>
   );
 }

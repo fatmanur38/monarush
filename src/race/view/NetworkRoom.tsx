@@ -1,3 +1,5 @@
+import { standings } from '../ui/presentation';
+import { Icon } from '../ui/Graphics';
 import { useSyncExternalStore, useEffect, useState } from 'react';
 import type { Network } from '../network';
 import type { Plan } from '../adapter';
@@ -10,7 +12,7 @@ function Transactions({ link }: { link: Network }) {
       {Object.entries(link.read().transactions ?? {}).map(([hash, name]) => (
         <a
           key={hash}
-          style={{ color: 'white' }}
+          className="transaction"
           title={hash}
           href={'https://testnet.monadscan.com/tx/' + hash}
           target="_blank"
@@ -40,9 +42,14 @@ export function NetworkRoom({
     link.client.getSnapshot,
   );
   const { lobby, layout, results } = state;
-  const winningTime = results?.[0]?.elapsedMs;
+  const { title, winner, cancelled } = standings(
+    results ?? [],
+    link.id,
+    state.reason,
+  );
+  const winningTime = winner?.elapsedMs;
   return (
-    <div className="rush">
+    <div className="rush" lang="tr">
       {room.status !== 'online' ? (
         <main className="cover">
           <section className="panel" role="status">
@@ -55,33 +62,56 @@ export function NetworkRoom({
           </section>
         </main>
       ) : results ? (
-        <main className="cover">
+        <main className="cover results">
           <section className="panel">
             <small>
-              {link.label} · {room.room}
+              {link.label} · {room.room} ·{' '}
+              {state.reason === 'timeout'
+                ? 'Süre doldu'
+                : cancelled
+                  ? 'İptal'
+                  : 'Finiş'}
             </small>
             <h2>
-              {state.reason === 'cancelled'
-                ? 'Yarış iptal edildi'
-                : state.reason === 'timeout'
-                  ? 'Süre doldu'
-                  : 'FİNİŞ'}
+              <Icon
+                name={winner?.playerId === link.id ? 'trophy' : 'flag'}
+                size={40}
+              />
+              {title}
             </h2>
             <ol className="rushStandings" aria-label="Yarış sonuçları">
               {results.map((r, i) => (
-                <li key={r.playerId} aria-current={r.playerId === link.id || undefined}>
-                  <strong>{r.dnf ? '—' : i + 1}</strong>
+                <li
+                  data-winner={winner === r}
+                  key={r.playerId}
+                  aria-current={r.playerId === link.id || undefined}
+                >
+                  <strong>
+                    {r.dnf || cancelled || r.elapsedMs == null ? '—' : i + 1}
+                  </strong>
                   <span>
                     {link.names.get(r.playerId) || 'Yarışçı'}
                     {r.playerId === link.id && ' (sen)'}
                   </span>
                   <div>
-                    {r.dnf || r.elapsedMs == null ? 'Bitiremedi' : (
+                    {r.dnf || r.elapsedMs == null ? (
+                      cancelled ? (
+                        '—'
+                      ) : (
+                        'DNF · Bitiremedi'
+                      )
+                    ) : (
                       <>
                         {(r.elapsedMs / 1000).toFixed(3)} sn
                         <small>
-                          {i === 0 ? 'Kazanan' : winningTime != null &&
-                            '+' + ((r.elapsedMs - winningTime) / 1000).toFixed(3) + ' sn'}
+                          {winner === r
+                            ? 'Kazanan'
+                            : winningTime != null &&
+                              '+' +
+                                ((r.elapsedMs - winningTime) / 1000).toFixed(
+                                  3,
+                                ) +
+                                ' sn'}
                         </small>
                       </>
                     )}
@@ -107,7 +137,7 @@ export function NetworkRoom({
           retry={() => link.send('rematch')}
         />
       ) : (
-        <main className="cover">
+        <main className="cover lobbyCover">
           <section>
             {lobby ? (
               <LobbyView key={lobby.roundId} link={link} room={room.room} />
@@ -131,14 +161,25 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     primarySlot: 5,
     fallbackSlot: 10,
   });
-  const [now, tick] = useState(Date.now);
+  const [clock, tick] = useState(() => ({
+    phase: lobby.phase,
+    now: Date.now(),
+  }));
+  const now = clock.now;
   const [copied, copy] = useState(false);
-  useEffect(() => {
-    const timer = setInterval(() => tick(Date.now()), 200);
-    return () => clearInterval(timer);
-  }, []);
   const { flags, busy, waitingUntil, verifying, error, pollError } =
     link.read();
+  const timed = lobby.phase !== 'lobby' || !!waitingUntil;
+  useEffect(() => {
+    if (!timed) return;
+    const update = () => tick({ phase: lobby.phase, now: Date.now() });
+    const timer = setInterval(update, 200);
+    const initial = setTimeout(update, 0);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(timer);
+    };
+  }, [timed, lobby.phase]);
   const chain = link.mode === 'testnet';
   useEffect(() => {
     if (!chain) return;
@@ -170,141 +211,226 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     racing: 'Yarış',
     finished: 'Bitiş',
   }[phase];
+  const step =
+    phase === 'lobby'
+      ? me?.wallet
+        ? 2
+        : 1
+      : phase === 'commit'
+        ? 3
+        : phase === 'reveal'
+          ? 4
+          : 5;
+  const ready = players.every((p) => p.ready);
+  const owner = players.find(
+    (p) =>
+      p.id === link.id ||
+      link.client.getSnapshot().peers.some((peer) => peer.id === p.id),
+  );
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => copy(false), 2200);
+    return () => clearTimeout(id);
+  }, [copied]);
   return (
-    <div className="panel">
-      <small>
-        {link.label} · Bağlı · {link.count}/4
-      </small>
-      <div className="pair">
-        <h2>{room}</h2>
-        <button
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(room);
-              copy(true);
-            } catch {
-              window.prompt('Oda kodu', room);
-            }
-          }}
-        >
-          {copied ? 'Kopyalandı' : 'Kodu kopyala'}
-        </button>
-      </div>
-      <strong>
-        {lobby.phase === 'lobby'
-          ? 'Gizli sabotaj'
-          : (chain ? title : lobby.phase) + ' · ' + left + ' sn'}
-      </strong>
-      {players.map((p, i) => (
-        <div key={p.id}>
-          {link.names.get(p.id)} {i === 0 ? '· Oda sahibi' : ''} ·{' '}
-          {p.dnf
-            ? 'DNF'
-            : p.revealed
-              ? 'Reveal ✓'
-              : p.committed
-                ? 'Commit ✓'
-                : p.ready
-                  ? 'Hazır'
-                  : 'Bekleniyor'}
-        </div>
-      ))}
-      {error && <p role="alert">{error}</p>}
-      {chain && (
-        <>
-          <small>Commit 20 sn · Reveal 10 sn</small>
-          <Transactions link={link} />
-          {pollError && !error && <span role="status">{pollError}</span>}
-          {disabled && (
-            <strong role="status">
-              {verifying
-                ? 'Yerleşim doğrulanıyor…'
-                : waiting
-                  ? 'Sunucu doğrulaması bekleniyor…'
-                  : submitted
-                    ? 'Makbuz kontrol ediliyor…'
-                    : 'Cüzdan onayı bekleniyor…'}
-            </strong>
-          )}
-          {phase === 'lobby' && !me?.wallet && (
-            <button disabled={disabled} onClick={link.action}>
-              Cüzdan bağla ve oda imzasını onayla
-            </button>
-          )}
-          {me?.wallet && <small>Cüzdan ✓ {me.wallet.slice(0, 8)}…</small>}
-          {verifying ? (
-            error ? (
-              <button disabled={disabled} onClick={link.action}>
-                Yerleşimi tekrar doğrula
-              </button>
-            ) : (
-              !busy && <span>Diğer oyuncuların doğrulaması bekleniyor…</span>
-            )
-          ) : phase === 'resolving' ? (
-            hostFirst ? (
-              <span>Önce oda sahibi Resolve işlemini onaylasın.</span>
-            ) : (
-              <button
-                className="hot"
-                disabled={disabled || !left}
-                onClick={link.action}
-              >
-                {submitted
-                  ? 'Resolve makbuzunu tekrar doğrula'
-                  : link.host
-                    ? 'Resolve işlemini cüzdanda onayla'
-                    : 'Oda sahibi işlem göndermediyse Resolve onayla'}
-              </button>
-            )
-          ) : needsAction ? (
-            submitted ? (
-              <span>İşlem gönderildi. Zincir onayı bekleniyor…</span>
-            ) : (
-              <button
-                className="hot"
-                disabled={disabled || !left}
-                onClick={link.action}
-              >
-                {phase === 'commit' ? 'Commit' : 'Reveal'} işlemini cüzdanda
-                onayla
-              </button>
-            )
-          ) : phase === 'reveal' && !me?.committed ? (
-            <span>Commit doğrulaması bekleniyor…</span>
-          ) : null}
-        </>
-      )}
-      {lobby.phase === 'lobby' && (
-        <>
-          <fieldset className="panel" disabled={locked}>
-            <Choices plan={plan} setPlan={setPlan} />
-            <button
-              className="hot"
-              disabled={!me || (chain && !me.wallet)}
-              onClick={() => link.prepare(true, plan)}
-            >
-              {locked ? 'Kilitlendi' : 'Seçimleri kilitle ve hazır ol'}
-            </button>
-          </fieldset>
-          {link.host && (
-            <button
-              className="hot"
-              disabled={
-                disabled ||
-                link.count < 2 ||
-                !lobby.players.every((p) => p.ready)
+    <>
+      <aside className="panel roster">
+        <small>
+          <i className="stripes" /> {chain ? link.label : 'Hızlı yarış'} ·{' '}
+          <b>Bağlı</b>
+        </small>
+        <div className="roomCode">
+          <small>Oda kodu</small>
+          <h2>{room}</h2>
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(room);
+                copy(true);
+              } catch {
+                window.prompt('Oda kodu', room);
               }
-              onClick={link.lock}
-            >
-              {chain
-                ? submitted
-                  ? 'createRound makbuzunu tekrar doğrula'
-                  : 'createRound · Cüzdanda onayla'
-                : 'Yarışı kilitle'}
-            </button>
-          )}
-        </>
-      )}
-    </div>
+            }}
+          >
+            <Icon name={copied ? 'check' : 'copy'} size={17} />
+            <span aria-live="polite">
+              {copied ? 'Kopyalandı' : 'Kodu kopyala'}
+            </span>
+          </button>
+        </div>
+        <h3>
+          Yarışçılar <b>{link.count}/4</b>
+        </h3>
+        {players.map((p) => {
+          const name = link.names.get(p.id) || 'Yarışçı';
+          return (
+            <div className="pilot" key={p.id}>
+              <i>{Array.from(name)[0]?.toLocaleUpperCase('tr')}</i>
+              <div>
+                {name}
+                {p.id === link.id ? ' (sen)' : ''}
+                {owner === p && <small>Oda sahibi</small>}
+              </div>
+              <span className={p.ready && !p.dnf ? 'ready' : ''}>
+                {p.dnf
+                  ? 'DNF'
+                  : chain && p.revealed
+                    ? 'Reveal ✓'
+                    : chain && p.committed
+                      ? 'Commit ✓'
+                      : chain && (phase === 'commit' || phase === 'reveal')
+                        ? 'Commit bekliyor'
+                        : p.ready
+                          ? 'Hazır'
+                          : 'Bekliyor'}
+              </span>
+            </div>
+          );
+        })}
+        <p role="status">
+          {phase === 'lobby'
+            ? link.count < 2
+              ? 'Başlamak için oda kodunu bir arkadaşınla paylaş.'
+              : !ready
+                ? 'Tüm oyuncular seçimlerini kilitlemeli.'
+                : link.host
+                  ? 'Herkes hazır. Yarışı başlatabilirsin.'
+                  : 'Oda sahibinin başlatması bekleniyor…'
+            : null}
+        </p>
+        {chain && (
+          <>
+            <ol className="chainSteps" aria-label="Monad Testnet aşamaları">
+              {[
+                'Cüzdan bağlantısı',
+                'Tur oluşturma',
+                'Commit',
+                'Reveal',
+                'Resolve',
+                'Pist doğrulaması',
+              ].map((name, i) => (
+                <li
+                  key={name}
+                  aria-current={step === i + 1 ? 'step' : undefined}
+                >
+                  {i + 1} · {name}
+                </li>
+              ))}
+            </ol>
+            {me?.wallet && <small>Cüzdan ✓ {me.wallet.slice(0, 8)}…</small>}
+            <Transactions link={link} />
+          </>
+        )}
+        {!chain && <small>Çevrimiçi · Yerel simülasyon</small>}
+      </aside>
+      <div className="panel setup">
+        <h2>{phase === 'lobby' || chain ? title : 'Pist hazırlanıyor'}</h2>
+        {phase !== 'lobby' && phase === clock.phase && (
+          <strong className="deadline">{left} sn</strong>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {chain && (
+          <>
+            {phase !== 'lobby' && (
+              <p>
+                {verifying
+                  ? 'Pist verileri kontrol ediliyor…'
+                  : phase === 'commit'
+                    ? 'Gizli seçimler kilitleniyor…'
+                    : phase === 'reveal'
+                      ? 'Seçimler açılıyor…'
+                      : 'Pist hesaplanıyor…'}
+              </p>
+            )}
+            {pollError && !error && <span role="status">{pollError}</span>}
+            {disabled && (
+              <strong role="status">
+                {verifying
+                  ? 'Yerleşim doğrulanıyor…'
+                  : waiting
+                    ? 'Sunucu doğrulaması bekleniyor…'
+                    : submitted
+                      ? 'Makbuz kontrol ediliyor…'
+                      : 'Cüzdan onayı bekleniyor…'}
+              </strong>
+            )}
+            {phase === 'lobby' && !me?.wallet && (
+              <button disabled={disabled} onClick={link.action}>
+                Cüzdan bağla ve oda imzasını onayla
+              </button>
+            )}
+
+            {verifying ? (
+              error ? (
+                <button disabled={disabled} onClick={link.action}>
+                  Yerleşimi tekrar doğrula
+                </button>
+              ) : (
+                !busy && <span>Diğer oyuncuların doğrulaması bekleniyor…</span>
+              )
+            ) : phase === 'resolving' ? (
+              hostFirst ? (
+                <span>Önce oda sahibi Resolve işlemini onaylasın.</span>
+              ) : (
+                <button
+                  className="hot"
+                  disabled={disabled || !left}
+                  onClick={link.action}
+                >
+                  {submitted
+                    ? 'Resolve makbuzunu tekrar doğrula'
+                    : link.host
+                      ? 'Resolve işlemini cüzdanda onayla'
+                      : 'Oda sahibi işlem göndermediyse Resolve onayla'}
+                </button>
+              )
+            ) : needsAction ? (
+              submitted ? (
+                <span>İşlem gönderildi. Zincir onayı bekleniyor…</span>
+              ) : (
+                <button
+                  className="hot"
+                  disabled={disabled || !left}
+                  onClick={link.action}
+                >
+                  {phase === 'commit' ? 'Commit' : 'Reveal'} işlemini cüzdanda
+                  onayla
+                </button>
+              )
+            ) : phase === 'reveal' && !me?.committed ? (
+              <span>Commit doğrulaması bekleniyor…</span>
+            ) : null}
+          </>
+        )}
+        {lobby.phase === 'lobby' && (
+          <>
+            <fieldset className="plan" disabled={locked}>
+              <Choices plan={plan} setPlan={setPlan} />
+              <button
+                className="hot"
+                disabled={!me || (chain && !me.wallet)}
+                onClick={() => link.prepare(true, plan)}
+              >
+                <Icon name={locked ? 'check' : 'lock'} />
+                {locked ? 'Kilitlendi' : 'Seçimi kilitle'}
+              </button>
+            </fieldset>
+            {link.host && locked && (
+              <button
+                className="hot"
+                disabled={disabled || link.count < 2 || !ready}
+                onClick={link.lock}
+              >
+                {chain
+                  ? submitted
+                    ? 'createRound makbuzunu tekrar doğrula'
+                    : 'Tur oluştur · createRound işlemini cüzdanda onayla'
+                  : 'Yarışı başlat'}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </>
   );
 }

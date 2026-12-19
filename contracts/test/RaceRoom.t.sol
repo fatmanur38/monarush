@@ -185,4 +185,64 @@ contract RaceRoomTest {
         require(r[1].slot == 3 && r[2].slot == 10 && r[0].energy == 100);
         require(!E.valid(E.Choice(1, 15, 4)) && !E.reachable(56));
     }
+
+    function testDigestCannotCrossRounds() public {
+        vm.prank(players[0]);
+        uint256 id = room.createRound(players);
+        lock(0);
+        bytes32 digest = room.getRound(0).commitments[0];
+        vm.prank(players[0]);
+        room.commit(id, digest);
+        vm.warp(room.getRound(id).commitDeadline);
+        vm.expectRevert();
+        vm.prank(players[0]);
+        room.reveal(id, choices[0], salt);
+        show(0);
+        require(room.getRound(id).revealedChoices[0].trapType == 0);
+    }
+
+    function testRejectInvalidSeatsAndSlots() public {
+        address[] memory seats = new address[](2);
+        seats[0] = players[0];
+        seats[1] = players[0];
+        vm.expectRevert();
+        vm.prank(players[0]);
+        room.createRound(seats);
+        seats[1] = players[1];
+        vm.expectRevert();
+        vm.prank(players[1]);
+        room.createRound(seats);
+        choices[0] = E.Choice(1, 2, 3);
+        choices[1] = E.Choice(1, 3, 3);
+        choices[2] = E.Choice(4, 3, 5);
+        for (uint256 i; i < 3; i++) {
+            lock(i);
+        }
+        vm.warp(room.getRound(0).commitDeadline);
+        for (uint256 i; i < 3; i++) {
+            vm.expectRevert();
+            show(i);
+        }
+    }
+
+    function testTrackVersionAndTwoPlayerCollision() public {
+        address[] memory seats = new address[](2);
+        seats[0] = players[0];
+        seats[1] = players[1];
+        room = new RaceRoom();
+        vm.prank(seats[0]);
+        room.createRound(seats);
+        RaceRoom.Round memory r = room.getRound(0);
+        require(r.trackHash == E.TRACK && r.rulesVersion == 1);
+        choices[1] = E.Choice(3, 3, 14);
+        lock(1);
+        lock(0);
+        vm.warp(r.commitDeadline);
+        show(0);
+        show(1);
+        room.resolve(0);
+        E.Result[] memory out = room.getLayout(0);
+        require(out[0].slot == 3 && out[1].slot == 14);
+        require(room.getPlayerEnergy(0, seats[0]) == 90 && room.getPlayerEnergy(0, seats[1]) == 80);
+    }
 }

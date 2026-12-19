@@ -1,3 +1,5 @@
+import { Icon } from '../ui/Graphics';
+import { countdown, raceNotice } from '../ui/presentation';
 import { useEffect, useState } from 'react';
 import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
@@ -26,7 +28,7 @@ export function Race({
   layout: Layout;
   retry: () => void;
 }) {
-  const [hud, show] = useState({
+  const [hud, show] = useState(() => ({
     item: '',
     notice: '',
     boost: false,
@@ -34,7 +36,7 @@ export function Race({
     used: 0,
     shield: false,
     wait: 0,
-    ms: -3000,
+    ms: Date.now() - layout.startsAtMs,
     next: 1,
     speed: 0,
     drift: 0,
@@ -43,7 +45,7 @@ export function Race({
     done: false,
     distance: firstDistance,
     other: 0,
-  });
+  }));
   useEffect(() => {
     const { bike, map } = scene,
       s = bike.state;
@@ -150,44 +152,88 @@ export function Race({
         </section>
       </main>
     );
+  const cue = countdown(hud.ms);
+  const final = hud.next === gates.length - 1;
+  const itemIcon =
+    hud.item === 'Kalkan'
+      ? 'shield'
+      : hud.item === 'Nitro'
+        ? 'bolt'
+        : hud.item === 'Bomba'
+          ? 'bomb'
+          : 'box';
+  const notice = raceNotice(hud.notice);
   return (
     <div className={hud.boost ? 'raceHud nitro' : 'raceHud'}>
       <div className="timing">
-        <small>{link.label}</small>
-        <strong>
-          {hud.rank}/{count} · {seconds(Math.max(0, hud.ms))}
-        </strong>
-        {hud.next === gates.length - 1
-          ? 'Finiş'
-          : 'Kapı ' + (hud.next + 1) + '/' + gates.length}{' '}
-        · {hud.distance} m
-      </div>
-      <div
-        className="arrow"
-        style={{ transform: 'rotate(' + hud.angle + 'rad)' }}
-      >
-        ↑
-      </div>
-      {hud.ms < 900 && (
-        <div className="count">
-          <h1>{hud.ms < 0 ? Math.ceil(-hud.ms / 1000) : 'GO!'}</h1>
-          {layout.placements.map((t) => (
-            <b key={t.slotId}>
-              {traps[t.trapType].name} ·{' '}
-              {slots.find((s) => s.slotId === t.slotId)?.label}{' '}
-            </b>
-          ))}
+        <strong key={hud.rank}>{hud.rank}</strong>
+        <div>
+          {' '}
+          / {count}{' '}
+          <small>
+            Kapı {hud.next + 1}/{gates.length}
+          </small>
         </div>
+        <b>{seconds(Math.max(0, hud.ms))}</b>
+      </div>
+      <div className="navigation" hidden={hud.ms < 0}>
+        <span style={{ transform: 'rotate(' + hud.angle + 'rad)' }}>
+          <Icon name="direction" size={30} />
+        </span>
+        <div>
+          <small>
+            {final ? 'Finiş' : hud.next ? 'Sonraki kapı' : 'Başlangıç'}
+          </small>
+          {hud.distance} m
+        </div>
+      </div>
+      {cue !== null ? (
+        <div className="count">
+          <h1 key={cue}>{cue}</h1>
+          {hud.ms < 0 && (
+            <div>
+              <small>
+                {link.label}
+                {link.label === 'Monad Testnet' && ' · 6/6 Pist doğrulandı'}
+              </small>
+              {layout.placements.map((t) => (
+                <b key={t.slotId}>
+                  {traps[t.trapType].name} ·{' '}
+                  {slots.find((s) => s.slotId === t.slotId)?.label}
+                </b>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : notice ? (
+        <div key={notice} className="rushNotice">
+          {notice}
+        </div>
+      ) : (
+        final && <div className="rushNotice">Son kapı</div>
       )}
       <div className="speed">
-        <strong>{hud.speed} km/h</strong>
-        {hud.drift > 0 && <i>Drift {hud.drift}°</i>}Enerji · {hud.energy}
+        {hud.drift > 0 && <i>Drift {hud.drift}°</i>}
+        <div>
+          <strong>{hud.speed}</strong> km/h
+        </div>
+        <div className="charge" data-low={hud.energy < 15}>
+          <span style={{ transform: 'scaleX(' + hud.energy / 100 + ')' }} />
+        </div>
+        <small>
+          Enerji {hud.energy} <kbd>Shift</kbd> Nitro{' '}
+          {hud.boost ? 'aktif' : hud.wait ? hud.wait + ' sn' : '−15'}
+        </small>
       </div>
       <div className="power">
-        <small>{hud.notice || 'F · ' + (hud.item || 'Kutu bekleniyor')}</small>
-        {hud.shield && ' ◈ Kalkan aktif'}
-        <b>Shift · Nitro {hud.wait ? hud.wait + ' sn' : '−15'}</b>H korna · L selektör · Space drift · 
-        {link.network ? 'R kapalı' : 'R son kapı'}
+        <div key={hud.item} className={hud.item ? 'loaded' : ''}>
+          <Icon name={itemIcon} size={28} />
+          {hud.item || 'Kutu bekleniyor'} <kbd>F</kbd>
+        </div>
+        {hud.shield && <b>Kalkan aktif</b>}
+        <small>
+          H Korna · L Selektör · Space Drift {!link.network && '· R Son kapı'}
+        </small>
       </div>
     </div>
   );

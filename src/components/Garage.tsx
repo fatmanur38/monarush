@@ -79,6 +79,7 @@ export default function Garage({
   return (
     <div
       className="garage"
+      lang="tr"
       role="dialog"
       aria-modal="true"
       aria-labelledby="garage-title"
