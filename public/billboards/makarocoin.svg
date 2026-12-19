@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576" viewBox="0 0 1024 576">
+ <defs>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#132340"/><stop offset="1" stop-color="#073e51"/></linearGradient>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse" patternTransform="skewX(-18)"><path d="M0 0H48V48H0Z" stroke="#fff" fill="none"/></pattern>
+ </defs>
+ <path fill="url(#bg)" d="M0 0h1024v576H0z"/>
+ <path fill="url(#grid)" opacity=".1" d="M0 0h1024v576H0z"/>
+ <path fill="#ffd447" opacity=".24" d="M0 0h210L0 346zm1024 576H814l210-346z"/>
+ <path fill="#ffd447" d="M0 0h155l-19 28H0zm175 0h32l-19 28h-32zm849 576H869l19-28h136zm-175 0h-32l19-28h32z"/>
+ <g color="#ffd447" fill="currentColor"><circle cx="512" cy="146" r="96"/><circle cx="512" cy="146" r="77" fill="#cf7b15" stroke="#fff0ae" stroke-width="6"/><path d="M453 184l16-80h22l22 34 34-34h24l-16 80h-26l8-39-30 28-17-28-9 39z"/></g>
+ <g font-family="Arial, sans-serif" text-anchor="middle" font-weight="900">
+ <text x="512" y="410" transform="translate(72) skewX(-11)" font-size="164" textLength="920" lengthAdjust="spacingAndGlyphs" fill="white">MAKARO<tspan fill="#ffd447">COIN</tspan></text>
+ <text x="512" y="496" font-size="34" letter-spacing="6" fill="white">RACE CREDIT   /   200 MKR</text>
+ </g>
+</svg>
