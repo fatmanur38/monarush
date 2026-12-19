@@ -148,3 +148,69 @@ test('chain validation checks version, cost and independent Chaos resolution', a
   r.rulesVersion = 1
   await assert.rejects(verify)
 })
+
+test('stock, replay protection, armor, cooldown, box independence and rematch', () => {
+  const { race, step, start, send, events } = fixture()
+  start()
+  const a = race.seats.get('a'),
+    b = race.seats.get('b')
+  const use = (k, itemId, data = {}) => send(k, 'use', { itemId, ...data })
+  assert.deepEqual(a.stock, { bombs: 1, nitros: 2, shields: 0 })
+  a.item = { itemId: 'box', kind: 'shield' }
+  use('a', 'loadout:bomb')
+  const hit = events.find((e) => e.effect === 'bomb')
+  assert.equal(hit.endsAtMs - race.now(), 1125)
+  assert.equal(a.item.itemId, 'box')
+  use('a', 'loadout:bomb', { stock: { bombs: 10 } })
+  assert.equal(events.filter((e) => e.effect === 'bomb').length, 1)
+  use('b', 'loadout:shield')
+  assert.ok(b.shield)
+  race.effect('a', b, 'ice', 1500)
+  assert.equal(events.at(-1).effect, 'absorbed')
+  use('b', 'loadout:shield')
+  assert.equal(b.shield, false)
+  use('a', 'nitro', { eventId: 'same' })
+  assert.equal(events.at(-2).endsAtMs - race.now(), 2000)
+  use('a', 'nitro')
+  assert.equal(a.stock.nitros, 1)
+  step(5000)
+  race.pose('a', pose(point(0)))
+  use('a', 'nitro', { eventId: 'same' })
+  assert.equal(a.stock.nitros, 1)
+  use('a', 'nitro')
+  assert.equal(a.energy, 90)
+  step(5000)
+  race.pose('a', pose(point(0)))
+  use('a', 'nitro')
+  assert.equal(a.energy, 75)
+  assert.deepEqual(events.at(-1).stock, { bombs: 0, nitros: 0, shields: 0 })
+  race.finish('timeout')
+  send('a', 'rematch')
+  assert.equal(race.layout, null)
+  assert.equal(race.seats.get('a').stock, undefined)
+  events.length = 0
+  const g = start(strategyOf(plan))
+  assert.equal(g.mkrBalances.a, 175)
+  assert.deepEqual(race.seats.get('a').stock, {
+    bombs: 0,
+    nitros: 0,
+    shields: 0,
+  })
+})
+test('movement allowance derives from verified upgrades and server boost time', () => {
+  const { race, start, step, send } = fixture()
+  start()
+  const sample = { ...pose(point(0)), speed: 141, engine: 2, multiplier: 99 }
+  assert.equal(race.pose('b', sample), false)
+  assert.equal(race.pose('a', sample), true)
+  sample.speed = 143
+  assert.equal(race.pose('a', sample), false)
+  send('a', 'use', { itemId: 'nitro' })
+  assert.equal(race.pose('a', sample), true)
+  step(2000)
+  assert.equal(race.pose('a', sample), false)
+  assert.equal(
+    race.pose('a', { ...sample, speed: 0, ...pose(point(100)) }),
+    false,
+  )
+})

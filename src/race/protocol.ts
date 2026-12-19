@@ -61,6 +61,7 @@ export type Packet = Envelope &
     | { type: 'race:finish'; standings: Result[]; reason: string }
     | {
         type: 'race:inventory';
+        stock?: Stock;
         playerId: string;
         energy: number;
         shield: boolean;

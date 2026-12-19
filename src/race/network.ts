@@ -9,6 +9,7 @@ import type {
   Result,
   StrategyPlan,
   Economy,
+  Stock,
 } from './protocol';
 import { point, pose, trackId } from './track.ts';
 import { strategyOf, seal, trackHash, validGrid } from './round.ts';
@@ -22,6 +23,7 @@ const proofKey = (l: Lobby) =>
     ? JSON.stringify(l.players.map((p) => p.wallet))
     : l.phase;
 type Snapshot = {
+  stock?: Stock;
   busy?: boolean;
   flags?: Lobby['players'];
   transactions?: Record<string, string>;
@@ -351,7 +353,11 @@ export class Network implements Adapter {
       });
     } else if (p.type === 'race:finish') {
       this.patch({ results: p.standings, reason: p.reason });
-    } else this.play?.(p);
+    } else {
+      if (p.type === 'race:inventory' && p.playerId === this.id && p.stock)
+        this.patch({ stock: p.stock });
+      this.play?.(p);
+    }
   }
   session: Adapter['session'] = (layout, state) =>
     networkSession(
