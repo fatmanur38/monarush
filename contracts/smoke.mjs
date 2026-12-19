@@ -1,3 +1,4 @@
+import { verifyResolved } from './browser.mjs'
 // Disposable local Anvil accounts only. Run with node smoke.mjs after forge build.
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -66,7 +67,8 @@ try {
     ),
   )
   const resolved = await api.write(wallets[0], 'resolve', [id])
-  assert.equal((await api.receipt(resolved.hash, 'Resolved')).roundId, id)
+  const event = await api.receipt(resolved.hash, 'Resolved')
+  assert.equal(event.roundId, id)
   const final = await api.read(id)
   const ref = solve(
     Number(id),
@@ -80,6 +82,9 @@ try {
       energy: ref.balances[a],
     })),
   )
+  const lobby = { chainRoundId: Number(id), players: accounts.map(id => ({ id })) }
+  verifyResolved(event, final, lobby, ref)
+  assert.throws(() => verifyResolved(event, final, lobby, { ...ref, balances: {} }))
   console.table(
     [created, ...commits, ...reveals, resolved].map(
       ({ gasUsed, elapsedMs }) => ({ gasUsed, elapsedMs }),

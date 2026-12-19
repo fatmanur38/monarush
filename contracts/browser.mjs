@@ -28,6 +28,8 @@ export async function connectWallet(provider, address, lobby, id) {
   if ((await wallet.getChainId()) !== 10143)
     throw Error('Monad Testnet (10143) seçin.');
   const message = 'MONARUSH ' + lobby.challenge + ' ' + id;
+  if (lobby.players.some((p) => p.wallet === getAddress(account)))
+    throw Error('Bu cüzdan zaten odada.');
   const signature = await wallet.signMessage({ message });
   const actor = await api.authenticate(message, account, signature);
   let secret, created;
@@ -99,28 +101,33 @@ export async function connectWallet(provider, address, lobby, id) {
     async verify(l, g) {
       const event = await api.receipt(g.txHash, 'Resolved');
       const r = await read(l);
-      if (
-        event.roundId !== BigInt(l.chainRoundId) ||
-        event.status !== 2 ||
-        r.status !== 2 ||
-        r.resolvedLayout.length !== l.players.length ||
-        !l.players.every((p, i) => {
-          const { slot, energy } = r.resolvedLayout[i],
-            c = r.revealedChoices[i];
-          const t = g.placements.find((t) => t.playerId === p.id);
-          return (
-            event.layout[i].slot === slot &&
-            event.layout[i].energy === energy &&
-            g.balances[p.id] === energy &&
-            (slot === 0
-              ? !t
-              : t?.slotId === slot &&
-                t.trapType === c.trapType &&
-                slot === (t.primary ? c.primarySlot : c.fallbackSlot))
-          );
-        })
-      )
-        throw Error('Resolved yerleşimi eşleşmiyor.');
+      verifyResolved(event, r, l, g);
     },
   };
+}
+
+export function verifyResolved(event, r, l, g) {
+  if (
+    event.roundId !== BigInt(l.chainRoundId) ||
+    event.status !== 2 ||
+    event.layout.length !== l.players.length ||
+    r.status !== 2 ||
+    r.resolvedLayout.length !== l.players.length ||
+    !l.players.every((p, i) => {
+      const { slot, energy } = r.resolvedLayout[i],
+        c = r.revealedChoices[i];
+      const t = g.placements.find((t) => t.playerId === p.id);
+      return (
+        event.layout[i].slot === slot &&
+        event.layout[i].energy === energy &&
+        g.balances[p.id] === energy &&
+        (slot === 0
+          ? !t
+          : t?.slotId === slot &&
+            t.trapType === c.trapType &&
+            slot === (t.primary ? c.primarySlot : c.fallbackSlot))
+      );
+    })
+  )
+    throw Error('Resolved yerleşimi eşleşmiyor.');
 }
