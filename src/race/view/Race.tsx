@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import type { Map as CityMap } from 'maplibre-gl';
+import type { BikeController } from '../../lib/BikeController';
+import { driftAngle, stopped } from '../../lib/drivePhysics';
+import { traps, type Adapter, type Layout } from '../adapter';
+import { gates, pose, relative, slots } from '../track';
+import { course } from './course';
+
+export interface Scene {
+  bike: BikeController;
+  map: CityMap;
+  onMove: (fn: () => void) => () => void;
+}
+const firstDistance = Math.round(
+  Math.hypot(gates[1].x - gates[0].x, gates[1].y - gates[0].y),
+);
+const seconds = (ms: number) => (ms / 1000).toFixed(2) + ' s';
+export function Race({
+  scene,
+  link,
+  layout,
+  retry,
+}: {
+  scene: Scene;
+  link: Adapter;
+  layout: Layout;
+  retry: () => void;
+}) {
+  const [hud, show] = useState({
+    item: '',
+    notice: '',
+    boost: false,
+    energy: layout.balances[link.id],
+    used: 0,
+    shield: false,
+    wait: 0,
+    ms: -3000,
+    next: 1,
+    speed: 0,
+    drift: 0,
+    angle: 0,
+    rank: 1,
+    done: false,
+    distance: firstDistance,
+    other: 0,
+  });
+  useEffect(() => {
+    const { bike, map } = scene,
+      s = bike.state;
+    const session = link.session(layout, s);
+    const { kit } = session;
+    let running = false;
+    let next = 1;
+    const reset = () => {
+      const start = next === 1 ? link.spawn : gates[next - 1];
+      Object.assign(s, stopped(), pose(start));
+      map.jumpTo({
+        center: s,
+        bearing: (s.heading * 180) / Math.PI,
+        pitch: 76,
+      });
+    };
+    reset();
+    let previous = { ...s };
+    map.addLayer(course(kit));
+    function key(e: KeyboardEvent) {
+      if (!running || e.repeat) return;
+      kit.key(e.code);
+      if (e.code === 'KeyR') {
+        e.stopImmediatePropagation();
+        reset();
+        previous = { ...s };
+      }
+    }
+    window.addEventListener('keydown', key, true);
+    function refresh() {
+      const now = Date.now();
+      const status = session.read(now);
+      next = status.next;
+      const { finish, rank, other } = status;
+      const ms = finish || now - layout.startsAtMs;
+      if (finish && running) {
+        running = false;
+        bike.setPaused(true);
+      }
+      if (!running && !finish && ms >= 0) {
+        running = true;
+        bike.setPaused(false);
+      }
+      const target = relative(s, gates[Math.min(next, gates.length - 1)]);
+      const angle =
+        Math.atan2(target.side, -target.along) +
+        gates[Math.min(next, gates.length - 1)].heading -
+        s.heading;
+      const distance = Math.hypot(target.along, target.side);
+      if (!finish) map.triggerRepaint();
+      show({
+        ...kit.read(now),
+        next,
+        rank,
+        ms,
+        speed: Math.round(Math.abs(s.speed) * 3.6),
+        drift: driftAngle(s),
+        angle,
+        distance: Math.round(distance),
+        done: !!finish,
+        other,
+      });
+      if (finish && (!link.peer || other)) clearInterval(timer);
+    }
+    const timer = setInterval(refresh, 80);
+    const unsubscribe = scene.onMove(() => {
+      if (!running) return;
+      session.move(previous, Date.now());
+      Object.assign(previous, s);
+    });
+    return () => {
+      unsubscribe();
+      clearInterval(timer);
+      session.close();
+      window.removeEventListener('keydown', key, true);
+      bike.setPaused(true);
+      if (map.getLayer('sivas')) map.removeLayer('sivas');
+    };
+  }, [scene, layout, link]);
+  const count = link.count;
+  if (hud.done)
+    return (
+      <main className="cover">
+        <section className="panel">
+          <small>{link.label} · Sivas Bulvarı</small>
+          <h2>
+            FİNİŞ · {hud.rank}/{count}
+          </h2>
+          <p>{hud.used} ekipman kullanıldı</p>
+          <p>Sen · {seconds(hud.ms)}</p>
+          {link.peer && (
+            <p>Rakip · {hud.other ? seconds(hud.other) : 'Bekleniyor'}</p>
+          )}
+          <button className="hot" onClick={retry}>
+            Rövanş
+          </button>
+        </section>
+      </main>
+    );
+  return (
+    <div className={hud.boost ? 'raceHud nitro' : 'raceHud'}>
+      <div className="timing">
+        <small>{link.label}</small>
+        <strong>
+          {hud.rank}/{count} · {seconds(Math.max(0, hud.ms))}
+        </strong>
+        {hud.next === gates.length - 1
+          ? 'Finiş'
+          : 'Kapı ' + (hud.next + 1) + '/' + gates.length}{' '}
+        · {hud.distance} m
+      </div>
+      <div
+        className="arrow"
+        style={{ transform: 'rotate(' + hud.angle + 'rad)' }}
+      >
+        ↑
+      </div>
+      {hud.ms < 900 && (
+        <div className="count">
+          <h1>{hud.ms < 0 ? Math.ceil(-hud.ms / 1000) : 'GO!'}</h1>
+          {layout.placements.map((t) => (
+            <b key={t.slotId}>
+              {traps[t.trapType].name} ·{' '}
+              {slots.find((s) => s.slotId === t.slotId)?.label}{' '}
+            </b>
+          ))}
+        </div>
+      )}
+      <div className="speed">
+        <strong>{hud.speed} km/h</strong>
+        {hud.drift > 0 && <i>Drift {hud.drift}°</i>}Enerji · {hud.energy}
+      </div>
+      <div className="power">
+        <small>{hud.notice || 'F · ' + (hud.item || 'Kutu bekleniyor')}</small>
+        {hud.shield && ' ◈ Kalkan aktif'}
+        <b>Shift · Nitro {hud.wait ? hud.wait + ' sn' : '−15'}</b>Space drift ·
+        R son kapı
+      </div>
+    </div>
+  );
+}
