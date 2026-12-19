@@ -1,0 +1,14 @@
+{
+  "chainId": 10143,
+  "network": "Monad Testnet",
+  "contractName": "RaceRoom",
+  "contractAddress": null,
+  "deploymentTransactionHash": null,
+  "deploymentBlock": null,
+  "compilerVersion": "0.8.28+commit.7893614a",
+  "rulesVersion": 1,
+  "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
+  "explorerUrl": null,
+  "deployedAt": null,
+  "sourceCommit": null
+}
