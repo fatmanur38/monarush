@@ -12,9 +12,9 @@ export interface BikeState {
   speed: number;
 }
 
-export const MAX_SPEED = 28; // m/s (~100 km/h)
+export const MAX_SPEED = 500 / 3.6; // m/s (500 km/h)
 const MAX_REVERSE = 6; // m/s
-const ACCEL = 9; // m/s^2
+const ACCEL = 18; // m/s^2
 const BRAKE = 22;
 const DRAG = 3.5;
 const TURN_RATE = 1.9; // rad/s at full lock (low speed)
@@ -38,6 +38,14 @@ export class BikeController {
   private road = new RoadNetwork();
   private engine = new EngineSound();
   private snapped = false;
+  private paused = false;
+
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    this.keys.clear();
+    this.state.speed = 0;
+    this.engine.update(0, false);
+  }
 
   constructor(map: MlMap, start: [number, number], onMove?: (s: BikeState) => void) {
     this.map = map;
@@ -66,6 +74,7 @@ export class BikeController {
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (this.paused || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     this.keys.add(k);
@@ -89,6 +98,7 @@ export class BikeController {
   };
 
   private step(dt: number) {
+    if (this.paused) return;
     const s = this.state;
 
     // Keep a fresh local picture of the roads, and drop the car onto the nearest

@@ -21,7 +21,7 @@ location's real streets in third person — all from free, open map data with
 
 | Key | Action |
 | --- | --- |
-| `W` / `↑` | Accelerate (revs up to ~100 km/h) |
+| `W` / `↑` | Accelerate (revs up to 500 km/h) |
 | `S` / `↓` | Brake / reverse |
 | `A` `D` / `← →` | Steer |
 | 🔊 | Toggle engine sound |
@@ -69,3 +69,22 @@ npm run build    # production bundle
   corridor.
 - A real recorded engine sample, pitch-shifted by RPM, for extra realism.
 - Mini-map, photo mode, day/night lighting.
+
+## Custom car and destination search
+
+The default vehicle is a procedural silver Kia Rio inspired by the supplied
+reference photo, with front and rear Turkish plates **06 DHF 54**. This is a
+stylized Three.js model, not a scanned or manufacturer CAD model. Open **Garaj**
+to rotate and inspect it. Top speed is 500 km/h.
+
+Use **Konuma git** while driving, or the search panel on the globe, to enter a
+place/address and press **Ara**. Choose **Buradan sür** to relocate there; this is
+instant travel, not turn-by-turn navigation. Coordinates work without a search
+service: enter **latitude, longitude**, e.g. `39.9208, 32.8543`. The vehicle snaps
+to a nearby drivable road after map tiles load. Search and garage pause driving.
+
+Place search uses the [Photon demo API](https://github.com/komoot/photon#demo-server)
+with OpenStreetMap attribution. Only explicit submissions make requests; results
+are cached in memory. The public demo is for occasional searches and has no
+availability guarantee. For a larger deployment, set `VITE_GEOCODER_URL` to your
+own Photon endpoint. Map tiles and online place search require internet access.

@@ -5,7 +5,7 @@ import {
   type CustomRenderMethodInput,
   type Map as MlMap,
 } from 'maplibre-gl';
-import { buildCar } from './car';
+import { buildCar, disposeCar } from './car';
 import type { BikeController } from './BikeController';
 
 /** Render the car a little larger than life so it reads clearly at street zoom. */
@@ -32,6 +32,7 @@ export class AvatarLayer implements CustomLayerInterface {
   private car!: THREE.Group;
   private wheels: THREE.Object3D[] = [];
   private controller: BikeController;
+  private lastFrame = 0;
 
   constructor(controller: BikeController) {
     this.controller = controller;
@@ -72,7 +73,10 @@ export class AvatarLayer implements CustomLayerInterface {
     this.car.rotation.z = -s.heading;
 
     // Roll the wheels about their axle (X) for a sense of motion.
-    for (const w of this.wheels) w.rotation.x += s.speed * 0.12;
+    const now = performance.now();
+    const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.05) : 0;
+    this.lastFrame = now;
+    for (const w of this.wheels) w.rotation.x -= s.speed * dt / 0.325;
 
     const model = new THREE.Matrix4()
       .makeTranslation(mc.x, mc.y, mc.z)
@@ -84,5 +88,11 @@ export class AvatarLayer implements CustomLayerInterface {
     this.renderer.resetState();
     this.renderer.render(this.scene, this.camera);
     this.map.triggerRepaint();
+  }
+
+  onRemove() {
+    disposeCar(this.car);
+    this.wheels = [];
+    this.renderer.dispose();
   }
 }
