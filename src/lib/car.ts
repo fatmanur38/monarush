@@ -1,3 +1,6 @@
+import { corolla } from './corolla';
+import { models, type Model } from '../market/vehicles/catalog';
+import { loadModel, disposeModel } from '../market/vehicles/showroom';
 import { importedLinea } from './lineaModel';
 import { lineaTrim } from './linea';
 import { buildDriver } from './roachDriver';
@@ -26,7 +29,19 @@ const square = (x: number) => x * x;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const sides = [-1, 1];
+const importedNames = Object.fromEntries(
+  models.map((m) => [
+    m.modelKey,
+    {
+      name: m.name,
+      plate: 'plate' in m ? m.plate : m.detail,
+    },
+  ]),
+) as Record<Model['modelKey'], { name: string; plate: string }>;
+
 export const vehicles = {
+  ...importedNames,
+  corolla: { name: 'Toyota Corolla E170', plate: '38 COR 17' },
   rio: { name: 'Kia Rio Sedan', plate: '06 DHF 54' },
   linea: { name: 'Taksi çıkması Linea', plate: '59 APT 333' },
 } as const;
@@ -43,7 +58,7 @@ function finish(color: number, metalness: number, roughness: number) {
 
 /** The sedan is built in metres, with Z up and the nose towards +Y.
  * The front and rear photos take precedence over the side reference. */
-export function buildCar(vehicle: Vehicle = 'rio') {
+function buildSedan(vehicle: 'rio' | 'linea') {
   const linea = vehicle === 'linea';
   if (linea) {
     const model = importedLinea();
@@ -885,8 +900,70 @@ export function buildCar(vehicle: Vehicle = 'rio') {
   return Object.assign(car, { vehicle, driver, updateSignals });
 }
 
+const cleanups = new WeakMap<THREE.Object3D, () => void>();
+export function buildCar(vehicle: Vehicle = 'rio', repaint?: () => void) {
+  if (vehicle === 'corolla') {
+    return Object.assign(
+      corolla(vehicles.corolla.plate, () => buildSedan('rio'), repaint),
+      { vehicle },
+    );
+  }
+  const model = models.find((entry) => entry.modelKey === vehicle);
+  if (!model) return buildSedan(vehicle === 'linea' ? 'linea' : 'rio');
+  const root = new THREE.Group();
+  root.name = vehicles[vehicle].name;
+  const beams = headlightBeams();
+  beams.position.y += model.length / 2 - 2.2;
+  root.add(beams);
+  let loading = true;
+  let disposed = false;
+  let body: Awaited<ReturnType<typeof loadModel>> | undefined;
+  cleanups.set(root, () => {
+    disposed = true;
+    if (body) {
+      root.remove(body);
+      disposeModel(body);
+    }
+  });
+  loadModel(model)
+    .then((result) => {
+      if (disposed) {
+        disposeModel(result);
+        return;
+      }
+      body = result;
+      root.add(body);
+    })
+    .catch(() => {
+      if (!disposed) root.add(buildSedan('rio'));
+    })
+    .finally(() => {
+      loading = false;
+      if (!disposed) repaint?.();
+    });
+  return Object.assign(root, {
+    vehicle,
+    updateSignals(
+      state: {
+        speed?: number;
+        wheelAngle?: number;
+        highBeam?: boolean;
+        horn?: boolean;
+        flash?: boolean;
+      },
+      dt: number,
+    ) {
+      beams.visible = !!state.highBeam;
+      return loading || !!body?.updateRig(state, dt);
+    },
+  });
+}
+
 /** Cloned wheels share geometry and finish. Release each resource once. */
 export function disposeCar(car: THREE.Object3D) {
+  car.userData.disposed = true;
+  cleanups.get(car)?.();
+  cleanups.delete(car);
   const resources = new Set<
     THREE.BufferGeometry | THREE.Material | THREE.Texture
   >();

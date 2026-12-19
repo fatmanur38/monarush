@@ -6,7 +6,7 @@ import {
   verifyMessage,
   checkContract,
 } from '../contracts/vehicles/chain.mjs';
-import { catalog } from '../src/market/vehicles/catalog.ts';
+import { catalog, freeModel } from '../src/market/vehicles/catalog.ts';
 
 // One record per live socket. The server supplies the room and player ID.
 export function createVehicleOwnership({
@@ -18,7 +18,7 @@ export function createVehicleOwnership({
   function challenge(socket, { room, playerId, address, modelKey }) {
     const model = catalog.find((entry) => entry.modelKey === modelKey);
     if (
-      !model?.vehicleId ||
+      model?.access !== 'contract' ||
       !validAddress(address) ||
       !validAddress(contract) ||
       !room ||
@@ -82,7 +82,7 @@ export function createVehicleOwnership({
     }
   }
   function canUse(socket, modelKey) {
-    if (modelKey === 'rio') return true;
+    if (freeModel(modelKey)) return true;
     const record = sessions.get(socket);
     return !!record?.verified && record.model.modelKey === modelKey;
   }
