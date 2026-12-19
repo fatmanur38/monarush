@@ -1,3 +1,5 @@
+import type { StrategyV1 } from './strategy/model';
+export type { StrategyV1 } from './strategy/model';
 import type { Pos } from './track';
 import type { BikeState } from '../lib/BikeController';
 
@@ -8,11 +10,13 @@ export const traps = {
 } as const;
 export type TrapType = keyof typeof traps;
 export type Plan = {
+  strategy?: StrategyV1;
   trapType: TrapType;
   primarySlot: number;
   fallbackSlot: number;
 };
 export type Layout = {
+  strategies?: Record<string, StrategyV1>;
   placements: {
     playerId: string;
     slotId: number;
