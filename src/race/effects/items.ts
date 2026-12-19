@@ -1,8 +1,8 @@
-import { localXY } from '../../lib/district';
-import { boxes, crosses, relative, slots } from '../track';
+import { localXY } from '../../lib/district.ts';
+import { boxes, crosses, relative, slots } from '../track.ts';
 import type { Adapter, Layout } from '../local';
 import type { BikeState } from '../../lib/BikeController';
-import { MAX_SPEED } from '../../lib/drivePhysics';
+import { MAX_SPEED } from '../../lib/drivePhysics.ts';
 
 export function equipment(link: Adapter, layout: Layout, s: BikeState) {
   const available = boxes.map(() => 0);

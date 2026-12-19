@@ -1,4 +1,4 @@
-import { trackId, type Pos } from './track';
+import { trackId, type Pos } from './track.ts';
 export const costs = { Mayın: 10, Buz: 15, Bariyer: 20 };
 export type Plan = { kind: keyof typeof costs; main: string; backup: string };
 export type Layout = {

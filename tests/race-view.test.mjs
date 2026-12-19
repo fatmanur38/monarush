@@ -57,3 +57,71 @@ test('a real throttle run clears the six gates and finish in order', () => {
   }
   assert.equal(next, gates.length);
 });
+
+import { equipment } from '../src/race/effects/items.ts';
+import { mockLayout } from '../src/race/local.ts';
+test('fallback avoids a duplicate slot and charges accepted choices', () => {
+  const plan = { main: '2.1', backup: '4.2', kind: 'Buz' };
+  const { placements, balances } = mockLayout([
+    ['a', plan],
+    ['b', plan],
+  ]);
+  assert.deepEqual(
+    placements.map((t) => t.slotId),
+    ['2.1', '4.2'],
+  );
+  assert.deepEqual(balances, { a: 85, b: 85 });
+});
+test('shield absorbs one mine, own mine slows, nitro cannot overdraft', () => {
+  const s = { ...stopped(), speed: 30 };
+  const link = { id: 'a', listen: () => () => {}, send: () => {} };
+  const layout = {
+    balances: { a: 15 },
+    placements: [
+      { kind: 'Mayın', slotId: '1.1' },
+      { kind: 'Mayın', slotId: '2.1' },
+    ],
+  };
+  const kit = equipment(link, layout, s);
+  const now = Date.now();
+  function pass(d) {
+    Object.assign(s, pose(point(d + 1)));
+    kit.move(pose(point(d - 1)), now);
+  }
+  pass(55);
+  assert.equal(kit.read(now).item, 'Kalkan');
+  kit.key('KeyF');
+  pass(95);
+  assert.equal(kit.read(now).shield, false);
+  assert.equal(s.speed, 30);
+  pass(190);
+  assert.ok(s.speed < 15);
+  kit.key('ShiftLeft');
+  kit.key('ShiftRight');
+  assert.equal(kit.read(now).energy, 0);
+  assert.ok(kit.read(now).boost);
+});
+test('only one driver receives the shared crate', () => {
+  const players = {};
+  function driver(id, peer) {
+    const state = { ...stopped(), ...pose(point(56)) };
+    const kit = equipment(
+      {
+        id,
+        peer,
+        listen: (fn) => {
+          players[id] = fn;
+        },
+        send: (e) => players[peer](e),
+      },
+      { balances: { a: 90, b: 90 }, placements: [] },
+      state,
+    );
+    return kit;
+  }
+  const a = driver('a', 'b'),
+    b = driver('b', 'a');
+  for (const k of [b, a]) k.move(pose(point(54)), Date.now());
+  assert.equal(a.read(Date.now()).item, '');
+  assert.equal(b.read(Date.now()).item, 'Kalkan');
+});
