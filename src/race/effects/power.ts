@@ -102,6 +102,7 @@ export function power() {
     root.position.copy(at);
     root.rotation.z = -heading;
     if (source.vehicle() === 'linea') flame.position.set(-0.47, -2.28, 0.19);
+    else if (source.vehicle() === 'corolla') flame.position.set(.48,-2.19,.29);
     else flame.position.set(0.461, -2.122, 0.207);
     heat = state.boost ? 1 : Math.max(0, heat - 4.8 * dt);
     flame.visible = heat > 0;

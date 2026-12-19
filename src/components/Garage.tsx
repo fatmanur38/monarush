@@ -58,7 +58,9 @@ export default function Garage({
     carLighting(scene);
     let disposed = false;
     let imported: THREE.Group | undefined;
-    const car = 'length' in item ? undefined : buildCar(item.modelKey);
+    const car = 'length' in item ? undefined : buildCar(item.modelKey, () => {
+      if (!disposed) setLoading(car?.userData.failed ? 'error' : '');
+    });
     if (car) scene.add(car);
     if ('length' in item) {
       loadModel(item)
@@ -175,7 +177,7 @@ export default function Garage({
               aria-pressed={preview === entry.modelKey}
               onClick={() => {
                 if (entry === item) return;
-                setLoading('length' in entry ? 'loading' : '');
+                setLoading('length' in entry || entry.modelKey === 'corolla' ? 'loading' : '');
                 setPreview(entry.modelKey);
               }}
             >
@@ -242,6 +244,10 @@ export default function Garage({
             ·{' '}
             {item.modelKey === 'isuzu' ? (
               'Standard'
+            ) : item.modelKey === 'corolla' ? (
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
+                CC BY-SA 4.0
+              </a>
             ) : item.modelKey === 'beetle' ? (
               <a
                 href="https://creativecommons.org/licenses/by-nc-sa/4.0/"

@@ -1,3 +1,4 @@
+import { corolla } from './corolla';
 import { models, type Model } from '../market/vehicles/catalog';
 import { loadModel, disposeModel } from '../market/vehicles/showroom';
 import { importedLinea } from './lineaModel';
@@ -40,6 +41,7 @@ const importedNames = Object.fromEntries(
 
 export const vehicles = {
   ...importedNames,
+  corolla: { name: 'Toyota Corolla E170', plate: '38 COR 17' },
   rio: { name: 'Kia Rio Sedan', plate: '06 DHF 54' },
   linea: { name: 'Taksi çıkması Linea', plate: '59 APT 333' },
 } as const;
@@ -899,7 +901,13 @@ function buildSedan(vehicle: 'rio' | 'linea') {
 }
 
 const cleanups = new WeakMap<THREE.Object3D, () => void>();
-export function buildCar(vehicle: Vehicle = 'rio') {
+export function buildCar(vehicle: Vehicle = 'rio', repaint?: () => void) {
+  if (vehicle === 'corolla') {
+    return Object.assign(
+      corolla(vehicles.corolla.plate, () => buildSedan('rio'), repaint),
+      { vehicle },
+    );
+  }
   const model = models.find((entry) => entry.modelKey === vehicle);
   if (!model) return buildSedan(vehicle === 'linea' ? 'linea' : 'rio');
   const root = new THREE.Group();
@@ -931,6 +939,7 @@ export function buildCar(vehicle: Vehicle = 'rio') {
     })
     .finally(() => {
       loading = false;
+      if (!disposed) repaint?.();
     });
   return Object.assign(root, {
     vehicle,
@@ -952,6 +961,7 @@ export function buildCar(vehicle: Vehicle = 'rio') {
 
 /** Cloned wheels share geometry and finish. Release each resource once. */
 export function disposeCar(car: THREE.Object3D) {
+  car.userData.disposed = true;
   cleanups.get(car)?.();
   cleanups.delete(car);
   const resources = new Set<

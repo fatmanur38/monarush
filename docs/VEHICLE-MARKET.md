@@ -12,6 +12,7 @@
 | 5 | carry | Suzuki Carry Minivan | Ücretsiz |
 | 6 | isuzu | 2006 Isuzu Elf | Ücretsiz, yerel model |
 | 7 | beetle | 1968 Volkswagen Beetle · 34 FE 397 | Ücretsiz |
+| 8 | corolla | Toyota Corolla E170 · 38 COR 17 | Ücretsiz |
 
 `src/market/vehicles/catalog.ts` istemci ve sunucu tarafından paylaşılır. Yeni bir araç için önce gerçek modeli ve kontrat fiyatını ekleyin, ardından kataloğu ve socket izin listesini güncelleyin. Mevcut yükleyici yerel GLB yoksa prosedürel Linea gösterir. Satın alma sürüş fiziğini değiştirmez. Sahiplik bu kontrat adresindeki kalıcı, devredilemeyen kayıttır. Yeni bir kontrata kendiliğinden taşınmaz.
 
@@ -30,6 +31,8 @@ Node sürümünü `.nvmrc` ile seçin. Kök dizinde `npm ci` ve `npm --prefix co
 Katalogdaki kalıcı ID’leri koruyun. Ücretsiz araçlar için istemci kontrata sorgu yapmaz. Bir aracı ücretliye almak için önce ödeme kontratında o ID'nin fiyatını ve sahiplik kontrolünü destekleyin. Şu anki VehicleGarage yalnızca 0 ve 1 kimliklerini tanır. Ardından ilgili satırda `access` değerini `contract` yapın ve `reference` fiyat metnini güncelleyin. Ücretli seçimin sürüşe açılması için garaj sahiplik doğrulaması ister. Socket tarafında yeni ücretli araçların model anahtarı tek başına kabul edilmez. Aşağıdaki imza akışını bağlayın ve doğrulanmış araçların yayınlanmasını sağlayın. Token ödemesi için native MON dışında bir para birimi seçilirse ödeme adaptörünü ve kontratı da değiştirin.
 
 ## Model kaynakları
+
+[Toyota Corolla E170](../README.md#toyota-corolla-e170) modeli Blender Boy tarafından hazırlanmıştır. Uyarlama CC BY-SA 4.0 lisanslıdır.
 
 GLB dosyalarındaki üretici ve lisans bilgileri temel alındı. Garaj kaynak bağlantılarını da gösterir. Geometri sadeleştirildi, dokular sıkıştırıldı ve oyun eksenlerine uyarlandı. Orijinal dosyalar masaüstünde korunur.
 

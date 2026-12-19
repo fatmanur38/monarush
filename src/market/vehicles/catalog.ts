@@ -104,6 +104,17 @@ export const catalog = [
     reference: '0.01 test MON',
   },
   ...models,
+  {
+    vehicleId: 8,
+    access: 'free',
+    modelKey: 'corolla',
+    name: 'Toyota Corolla E170',
+    detail: '2017',
+    author: 'Blender Boy',
+    source: 'https://sketchfab.com/3d-models/toyota-corolla-e170-2017-d87af59849814c5cb35a0c233f2c2f19',
+    color: '#b82b32',
+    reference: 'Ücretsiz',
+  },
 ] as const;
 export const freeVehicle = (id: number) =>
   catalog.some((v) => v.vehicleId === id && v.access === 'free');

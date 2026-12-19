@@ -79,7 +79,7 @@ export function disposeModel(root: THREE.Group) {
 }
 
 export function availableVehicle(value: unknown) {
-  if (value === 'linea') return value;
+  if (value === 'linea' || value === 'corolla') return value;
   return (
     models.find((model) => model.modelKey === value && modelUrl(model))
       ?.modelKey ?? 'rio'
