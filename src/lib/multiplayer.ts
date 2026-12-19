@@ -9,6 +9,23 @@ export interface RoomSnapshot {
 }
 const initial=():RoomSnapshot=>({status:'offline',room:'',id:'',peers:[],error:'',spawn:null});
 
+export function multiplayerURL(page: string, configured = import.meta.env?.VITE_MULTIPLAYER_URL): string {
+  const source = new URL(page);
+  const endpoint = configured?.trim();
+  if (!endpoint) {
+    const url = new URL('/multiplayer', source);
+    url.protocol = source.protocol === 'https:' ? 'wss:' : 'ws:';
+    return url.href;
+  }
+  const url = new URL(endpoint);
+  if (!/^wss?:\/\/[^/?#@\s]+\/multiplayer$/i.test(endpoint) ||
+      url.pathname !== '/multiplayer' || url.username || url.password ||
+      (source.protocol === 'https:' && url.protocol !== 'wss:')) {
+    throw Error('Geçersiz WebSocket adresi');
+  }
+  return url.href;
+}
+
 /** One socket survives map changes; pose messages stay independent of React frames. */
 export class RoomClient {
   private mode?:Mode;
@@ -53,8 +70,15 @@ export class RoomClient {
     this.change({status:'connecting',room,error:''});this.open(create);
   }
   private open(create:boolean){
-    const url=new URL('/multiplayer',window.location.href);url.protocol=url.protocol==='https:'?'wss:':'ws:';
-    const socket=new WebSocket(url);this.socket=socket;
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(multiplayerURL(window.location.href));
+    } catch {
+      this.wanted=false;
+      this.change({status:'error',error:'Çok oyunculu sunucu adresi geçersiz. HTTPS için WSS gerekir.'});
+      return;
+    }
+    this.socket=socket;
     socket.onopen=()=>{
       if(this.socket!==socket)return;
       socket.send(JSON.stringify({type:'join',...(this.mode?{race:true,mode:this.mode}:{}),name:this.name,room:this.snapshot.room,create,state:this.local}));
