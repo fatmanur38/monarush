@@ -4,7 +4,7 @@ import { ChaseCamera } from './chaseCamera';
 import { RoadNetwork } from './roads';
 import { HeadlightFlash } from './headlightFlash';
 import { EngineSound } from './engineSound';
-import { drive, driftAngle, MAX_SPEED, slideAlongEdge, stopped, type Motion } from './drivePhysics';
+import { drive, driftAngle, topSpeed, slideAlongEdge, stopped, type Motion } from './drivePhysics';
 
 export interface BikeState extends Motion {
   lng: number;
@@ -231,7 +231,7 @@ export class BikeController {
     }
 
     if (braking !== s.braking || Math.abs(wheelAngle - s.wheelAngle) > 0.0001) this.map.triggerRepaint();
-    this.engine.update(Math.abs(s.speed) / MAX_SPEED, input.throttle, driftAngle(s) / 45);
+    this.engine.update(Math.abs(s.speed) / topSpeed(s), input.throttle, driftAngle(s) / 45);
     // Follow the path through a drift so the player sees the rear swing out.
     const delta = s.heading - 0.8 * s.slip - this.cameraHeading;
     this.cameraHeading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-9 * dt));
