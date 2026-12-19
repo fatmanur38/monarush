@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pickup } from '../src/race/effects/pickups.ts';
 import { Sparks, release } from '../src/race/effects/visuals.ts';
+import { Feed, register, sources } from '../src/race/effects/feed.ts';
+import { hazard } from '../src/race/effects/hazards.ts';
+import { power } from '../src/race/effects/power.ts';
+import { Vector3 } from 'three';
+
 test('pickup bursts only on consumption, scales back on the supplied deadline', () => {
   const p = pickup(),
     pool = new Sparks();
@@ -33,8 +38,6 @@ test('particle budget and cleanup include instancing buffers', () => {
   assert.equal(p.group.children.length, 0);
 });
 
-import { Feed, register, sources } from '../src/race/effects/feed.ts';
-import { hazard } from '../src/race/effects/hazards.ts';
 test('confirmed hits filter player, clock, round and event id and release listeners', () => {
   const subscriptions = new Set();
   const map = {};
@@ -87,8 +90,6 @@ test('barrier recoils only briefly, invisible traps stay hidden', () => {
   assert.equal(h.group.visible, false);
 });
 
-import { power } from '../src/race/effects/power.ts';
-import { Vector3 } from 'three';
 test('power fades, respects the exhaust side and never ignites from speed alone', () => {
   const fx = power(),
     pool = new Sparks(),
@@ -164,4 +165,18 @@ test('only personal forward progress celebrates once, replay starts fresh', () =
   emit(finish);
   assert.deepEqual(events, [6, 6]);
   feed.close();
+});
+test('slow frames reduce burst density and idle pools wake again after a tab gap', () => {
+  const pool = new Sparks();
+  for (let i = 0; i < 8; i++) pool.update(0.05);
+  assert.equal(pool.mesh.visible, false);
+  pool.burst(0, 0, 1, [0xffffff], 20);
+  pool.update(0.016);
+  assert.equal(pool.mesh.count, 9);
+  pool.update(6);
+  assert.equal(pool.mesh.visible, false);
+  for (let i = 0; i < 40; i++) pool.update(0.016);
+  pool.burst(0, 0, 1, [0xffffff], 20);
+  pool.update(0.016);
+  assert.equal(pool.mesh.count, 20);
 });

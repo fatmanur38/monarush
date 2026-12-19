@@ -106,10 +106,12 @@ export class Sparks {
     size: 0,
     gravity: 0,
   }));
+  private active = false;
   private cursor = 0;
   private stamp = new T.Object3D();
   private slow = 0;
   constructor() {
+    this.mesh.visible = false;
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -126,6 +128,7 @@ export class Sparks {
     dx = 0,
     dy = 0,
   ) {
+    this.active = true;
     const total = this.slow > 8 ? Math.ceil(count * 0.45) : count;
     for (let i = 0; i < total; i++) {
       const p = this.pool[this.cursor++ % this.pool.length];
@@ -146,6 +149,7 @@ export class Sparks {
   }
   update(delta: number) {
     this.slow = T.MathUtils.clamp(this.slow + (delta > 0.034 ? 2 : -1), 0, 30);
+    if (!this.active) return;
     const dt = Math.min(0.05, delta);
     let n = 0;
     for (const p of this.pool) {
@@ -169,7 +173,7 @@ export class Sparks {
       this.mesh.setMatrixAt(n, o.matrix);
       this.mesh.setColorAt(n++, p.color);
     }
-    this.mesh.visible = n > 0;
+    this.active = this.mesh.visible = n > 0;
     this.mesh.count = n;
     if (n) {
       this.mesh.instanceMatrix.needsUpdate = true;

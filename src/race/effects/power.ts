@@ -138,5 +138,5 @@ export function power() {
       shield.worldToLocal(u.eye.value.copy(eye));
     }
   }
-  return { root, update, absorb };
+  return { root, update, absorb, shellVisible: () => charge > 0 };
 }

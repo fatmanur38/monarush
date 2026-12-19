@@ -99,18 +99,13 @@ export function course(kit: Kit): CustomLayerInterface {
     locate();
     if (source) {
       powers.root.visible = true;
-      inverse.copy(camera.projectionMatrix).invert();
-      const e = inverse.elements;
-      eye.set(e[8], e[9], e[10]).divideScalar(e[11] || 1);
-      powers.update(
-        source,
-        kit.read(now),
-        vehicle,
-        eye,
-        particles,
-        frame,
-        delta,
-      );
+      const state = kit.read(now);
+      if (state.shield || powers.shellVisible()) {
+        inverse.copy(camera.projectionMatrix).invert();
+        const e = inverse.elements;
+        eye.set(e[8], e[9], e[10]).divideScalar(e[11] || 1);
+      }
+      powers.update(source, state, vehicle, eye, particles, frame, delta);
     }
     hazards.forEach((h, i) => h.update(kit.traps[i].active, frame));
     if (source && now < iceUntil && frame - lastIce > 55) {
@@ -153,6 +148,8 @@ export function course(kit: Kit): CustomLayerInterface {
     },
     onRemove() {
       feed.close();
+      source = undefined;
+      repaint = undefined;
       release(scene);
       renderer.dispose();
     },
