@@ -1,3 +1,4 @@
+import { standings } from '../ui/presentation';
 import { Icon } from '../ui/Graphics';
 import { useSyncExternalStore, useEffect, useState } from 'react';
 import type { Network } from '../network';
@@ -41,7 +42,12 @@ export function NetworkRoom({
     link.client.getSnapshot,
   );
   const { lobby, layout, results } = state;
-  const winningTime = results?.[0]?.elapsedMs;
+  const { title, winner, cancelled } = standings(
+    results ?? [],
+    link.id,
+    state.reason,
+  );
+  const winningTime = winner?.elapsedMs;
   return (
     <div className="rush" lang="tr">
       {room.status !== 'online' ? (
@@ -56,37 +62,49 @@ export function NetworkRoom({
           </section>
         </main>
       ) : results ? (
-        <main className="cover">
+        <main className="cover results">
           <section className="panel">
             <small>
-              {link.label} · {room.room}
+              {link.label} · {room.room} ·{' '}
+              {state.reason === 'timeout'
+                ? 'Süre doldu'
+                : cancelled
+                  ? 'İptal'
+                  : 'Finiş'}
             </small>
             <h2>
-              {state.reason === 'cancelled'
-                ? 'Yarış iptal edildi'
-                : state.reason === 'timeout'
-                  ? 'Süre doldu'
-                  : 'FİNİŞ'}
+              <Icon
+                name={winner?.playerId === link.id ? 'trophy' : 'flag'}
+                size={40}
+              />
+              {title}
             </h2>
             <ol className="rushStandings" aria-label="Yarış sonuçları">
               {results.map((r, i) => (
                 <li
+                  data-winner={winner === r}
                   key={r.playerId}
                   aria-current={r.playerId === link.id || undefined}
                 >
-                  <strong>{r.dnf ? '—' : i + 1}</strong>
+                  <strong>
+                    {r.dnf || cancelled || r.elapsedMs == null ? '—' : i + 1}
+                  </strong>
                   <span>
                     {link.names.get(r.playerId) || 'Yarışçı'}
                     {r.playerId === link.id && ' (sen)'}
                   </span>
                   <div>
                     {r.dnf || r.elapsedMs == null ? (
-                      'Bitiremedi'
+                      cancelled ? (
+                        '—'
+                      ) : (
+                        'DNF · Bitiremedi'
+                      )
                     ) : (
                       <>
                         {(r.elapsedMs / 1000).toFixed(3)} sn
                         <small>
-                          {i === 0
+                          {winner === r
                             ? 'Kazanan'
                             : winningTime != null &&
                               '+' +
