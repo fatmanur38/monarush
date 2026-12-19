@@ -3,7 +3,7 @@ export const creatives = [
   { id: 2, name: 'MAKAROCOIN', file: 'makarocoin' },
   { id: 3, name: 'ERU Blockchain', file: 'eru' },
   { id: 4, name: 'FATOKILL', file: 'fatokill' },
-  { id: 5, name: 'Your Brand Here', file: 'your-brand' },
+  { id: 5, name: 'Better Call Saul', file: 'better-call-saul' },
 ] as const;
 export function artwork(id: number) {
   const item = creatives.find((c) => c.id === id) ?? creatives[0];
