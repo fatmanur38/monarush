@@ -74,3 +74,22 @@ export type Packet = Envelope &
         endsAtMs: number;
       }
   );
+
+export type StrategyV1 = {
+  engine: number;
+  turbo: number;
+  tires: number;
+  armor: number;
+  bombs: number;
+  nitros: number;
+  shields: number;
+  trapType: 1 | 2 | 3;
+  primarySlot: number;
+  fallbackSlot: number;
+};
+export type StrategyPlan = Pick<StrategyV1,'trapType'|'primarySlot'|'fallbackSlot'> & {strategy?: StrategyV1};
+export type Stock = Pick<StrategyV1,'bombs'|'nitros'|'shields'>;
+export type Economy = {
+  strategies?: Record<string, StrategyV1>;
+  mkrBalances?: Record<string, number>;
+};
