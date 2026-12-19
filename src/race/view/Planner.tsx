@@ -35,14 +35,14 @@ export function Planner({
   const [locked, lock] = useState(false);
   const [other, setOther] = useState(false);
   useEffect(() => {
-    const end = Date.now() + 20000;
+    const end = link.deadline;
     const timer = setInterval(() => {
       const value = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       setLeft(value);
       if (!value) lock(true);
     }, 250);
     return () => clearInterval(timer);
-  }, []);
+  }, [link]);
   useEffect(
     () => link.prepare(locked, plan, setOther, start),
     [locked, link, plan, start],

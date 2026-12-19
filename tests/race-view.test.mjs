@@ -192,3 +192,58 @@ test('gate and pickup bounds match server metres', () => {
     );
   }
 });
+
+import { localAdapter } from '../src/race/local.ts';
+test(
+  'BroadcastChannel peers agree on numeric slots and a shared start',
+  { timeout: 4000 },
+  async (t) => {
+    const room = crypto.randomUUID();
+    const drivers = [
+      localAdapter(room, 'A', 'B'),
+      localAdapter(room, 'B', 'A'),
+    ];
+    const plan = { trapType: 3, primarySlot: 14, fallbackSlot: 3 };
+    const layouts = await Promise.all(
+      drivers.map(
+        (driver) =>
+          new Promise((resolve) => {
+            const off = driver.prepare(true, plan, () => {}, resolve);
+            t.after(() => {
+              off();
+              driver.close();
+            });
+          }),
+      ),
+    );
+    assert.deepEqual(layouts[0], layouts[1]);
+    assert.deepEqual(layouts[0].placements, [
+      { playerId: 'A', trapType: 3, slotId: 14, primary: true },
+      { playerId: 'B', trapType: 3, slotId: 3, primary: false },
+    ]);
+    assert.deepEqual(layouts[0].balances, { A: 80, B: 80 });
+  },
+);
+
+test('session refuses skipped gates and finishes only on the last forward crossing', () => {
+  const driver = localAdapter('', 'solo', '');
+  const state = { ...stopped(), ...pose(driver.spawn) };
+  const session = driver.session(
+    { placements: [], balances: { solo: 100 }, startsAtMs: 1000 },
+    state,
+  );
+  function pass(d, now) {
+    const prev = { ...state, ...pose(point(d - 1)) };
+    Object.assign(state, pose(point(d + 1)));
+    session.move(prev, now);
+    return session.read(now);
+  }
+  assert.equal(pass(track.gates.at(-1), 1100).next, 1);
+  for (let i = 1; i < track.gates.length; i++) {
+    const result = pass(track.gates[i], 1000 + i * 1000);
+    assert.equal(result.next, i + 1);
+    assert.equal(result.finish, i === track.gates.length - 1 ? 5000 : 0);
+  }
+  session.close();
+  driver.close();
+});

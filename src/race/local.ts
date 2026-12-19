@@ -1,4 +1,4 @@
-import { trackId, type Pos } from './track.ts';
+import { gates, relative, crosses, point, trackId, type Pos } from './track.ts';
 import { traps, type Plan, type Layout, type Connect } from './adapter.ts';
 import { equipment } from './effects/items.ts';
 export type Packet = {
@@ -69,16 +69,80 @@ export const localAdapter: Connect = (room, id, peer) => {
     label: 'Yerel simülasyon',
     hint: ' · Aynı profilde iki sekme',
     close: () => channel?.close(),
-    equipment: (layout, state) => equipment(link, layout, state),
-    progress: (nextGate, elapsedMs, distance) =>
-      link.send({ type: 'race:progress', nextGate, elapsedMs, distance }),
-    finish: (elapsedMs) => link.send({ type: 'race:finish', elapsedMs }),
-    watch: (progress, finish) =>
-      link.listen((e) => {
-        if (e.type === 'race:progress' && e.nextGate)
-          progress(e.nextGate, e.distance ?? Infinity);
-        if (e.type === 'race:finish' && e.elapsedMs) finish(e.elapsedMs);
-      }),
+    count: peer ? 2 : 1,
+    deadline: Date.now() + 20000,
+    spawn: peer ? point(0, id < peer ? -1.15 : 1.15) : gates[0],
+    session(layout, state) {
+      const kit = equipment(link, layout, state);
+      let next = 1,
+        finish = 0,
+        other = 0,
+        opponent = 1,
+        opponentDistance = Infinity,
+        lastReport = 0;
+      const off = link.listen((e) => {
+        if (e.type === 'race:progress' && e.nextGate) {
+          opponent = e.nextGate;
+          opponentDistance = e.distance ?? Infinity;
+        }
+        if (e.type === 'race:finish' && e.elapsedMs) other = e.elapsedMs;
+      });
+      return {
+        kit,
+        close() {
+          kit.off();
+          off();
+        },
+        move(prev, now) {
+          if (finish) return;
+          kit.move(prev, now);
+          if (
+            crosses(relative(prev, gates[next]), relative(state, gates[next]))
+          ) {
+            lastReport = 0;
+            if (++next === gates.length) {
+              finish = now - layout.startsAtMs;
+              link.send({ type: 'race:finish', elapsedMs: finish });
+            }
+          }
+        },
+        read(now) {
+          const target = relative(
+            state,
+            gates[Math.min(next, gates.length - 1)],
+          );
+          const distance = Math.hypot(target.along, target.side);
+          const tie = id > peer;
+          const behind =
+            opponent > next ||
+            (opponent === next &&
+              (opponentDistance < distance ||
+                (opponentDistance === distance && tie)));
+          const rank =
+            peer &&
+            (other
+              ? !finish || other < finish || (other === finish && tie)
+              : !finish && behind)
+              ? 2
+              : 1;
+          if (
+            peer &&
+            !finish &&
+            now >= layout.startsAtMs &&
+            now - lastReport >= 150
+          ) {
+            link.send({
+              type: 'race:progress',
+              nextGate: next,
+              elapsedMs: now - layout.startsAtMs,
+              distance,
+            });
+            lastReport = now;
+          }
+          return { next, finish, other, rank };
+        },
+      };
+    },
     prepare(locked, plan, setOther, start) {
       const { id, peer } = link;
       if (!peer) {

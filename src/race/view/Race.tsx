@@ -3,7 +3,7 @@ import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
 import { driftAngle, stopped } from '../../lib/drivePhysics';
 import { traps, type Adapter, type Layout } from '../adapter';
-import { crosses, gates, pose, relative, slots } from '../track';
+import { gates, pose, relative, slots } from '../track';
 import { course } from './course';
 
 export interface Scene {
@@ -47,15 +47,12 @@ export function Race({
   useEffect(() => {
     const { bike, map } = scene,
       s = bike.state;
-    let next = 1,
-      opponent = 1,
-      other = 0,
-      finish = 0,
-      running = false,
-      lastReport = 0,
-      opponentDistance = firstDistance;
+    const session = link.session(layout, s);
+    const { kit } = session;
+    let running = false;
+    let next = 1;
     const reset = () => {
-      const start = gates[next - 1];
+      const start = next === 1 ? link.spawn : gates[next - 1];
       Object.assign(s, stopped(), pose(start));
       map.jumpTo({
         center: s,
@@ -65,17 +62,7 @@ export function Race({
     };
     reset();
     let previous = { ...s };
-    const kit = link.equipment(layout, s);
     map.addLayer(course(kit));
-    const off = link.watch(
-      (gate, distance) => {
-        opponent = gate;
-        opponentDistance = distance;
-      },
-      (ms) => {
-        other = ms;
-      },
-    );
     function key(e: KeyboardEvent) {
       if (!running || e.repeat) return;
       kit.key(e.code);
@@ -87,8 +74,15 @@ export function Race({
     }
     window.addEventListener('keydown', key, true);
     function refresh() {
-      const now = Date.now(),
-        ms = finish || now - layout.startsAtMs;
+      const now = Date.now();
+      const status = session.read(now);
+      next = status.next;
+      const { finish, rank, other } = status;
+      const ms = finish || now - layout.startsAtMs;
+      if (finish && running) {
+        running = false;
+        bike.setPaused(true);
+      }
       if (!running && !finish && ms >= 0) {
         running = true;
         bike.setPaused(false);
@@ -99,23 +93,6 @@ export function Race({
         gates[Math.min(next, gates.length - 1)].heading -
         s.heading;
       const distance = Math.hypot(target.along, target.side);
-      const tie = link.id > link.peer;
-      const behind =
-        opponent > next ||
-        (opponent === next &&
-          (opponentDistance < distance ||
-            (opponentDistance === distance && tie)));
-      const rank =
-        link.peer &&
-        (other
-          ? !finish || other < finish || (other === finish && tie)
-          : !finish && behind)
-          ? 2
-          : 1;
-      if (link.peer && running && now - lastReport >= 150) {
-        link.progress(next, ms, distance);
-        lastReport = now;
-      }
       if (!finish) map.triggerRepaint();
       show({
         ...kit.read(now),
@@ -129,39 +106,24 @@ export function Race({
         done: !!finish,
         other,
       });
+      if (finish && (!link.peer || other)) clearInterval(timer);
     }
+    const timer = setInterval(refresh, 80);
     const unsubscribe = scene.onMove(() => {
       if (!running) return;
-      const now = Date.now();
-      kit.move(previous, now);
-      if (crosses(relative(previous, gates[next]), relative(s, gates[next]))) {
-        next++;
-        lastReport = 0;
-        if (next === gates.length) {
-          finish = now - layout.startsAtMs;
-          running = false;
-          link.finish(finish);
-          bike.setPaused(true);
-          refresh();
-        }
-      }
+      session.move(previous, Date.now());
       Object.assign(previous, s);
     });
-    const timer = setInterval(() => {
-      refresh();
-      if (finish && (!link.peer || other)) clearInterval(timer);
-    }, 80);
     return () => {
       unsubscribe();
       clearInterval(timer);
-      kit.off();
-      off();
+      session.close();
       window.removeEventListener('keydown', key, true);
       bike.setPaused(true);
       if (map.getLayer('sivas')) map.removeLayer('sivas');
     };
   }, [scene, layout, link]);
-  const count = link.peer ? 2 : 1;
+  const count = link.count;
   if (hud.done)
     return (
       <main className="cover">

@@ -38,7 +38,21 @@ export interface Kit {
     wait: number;
   };
 }
+export interface Session {
+  kit: Kit;
+  move: (prev: BikeState, now: number) => void;
+  read: (now: number) => {
+    next: number;
+    finish: number;
+    other: number;
+    rank: number;
+  };
+  close: () => void;
+}
 export interface Adapter {
+  count: number;
+  deadline: number;
+  spawn: Pos;
   id: string;
   peer: string;
   label: string;
@@ -50,12 +64,6 @@ export interface Adapter {
     ready: (value: boolean) => void,
     start: (layout: Layout) => void,
   ) => () => void;
-  equipment: (layout: Layout, state: BikeState) => Kit;
-  progress: (nextGate: number, elapsedMs: number, distance: number) => void;
-  finish: (elapsedMs: number) => void;
-  watch: (
-    progress: (gate: number, distance: number) => void,
-    finish: (ms: number) => void,
-  ) => () => void;
+  session: (layout: Layout, state: BikeState) => Session;
 }
 export type Connect = (room: string, id: string, peer: string) => Adapter;
