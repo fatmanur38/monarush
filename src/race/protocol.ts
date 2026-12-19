@@ -26,6 +26,8 @@ export type Lobby = Envelope & {
   deadline: number | null;
   serverNowMs: number;
   challenge: string;
+  contract?: string;
+  createdHash?: string;
   chainRoundId?: number;
 };
 export type Grid = Envelope &

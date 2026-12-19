@@ -93,7 +93,19 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     const timer = setInterval(() => tick(Date.now()), 200);
     return () => clearInterval(timer);
   }, []);
-  const me = lobby.players.find((p) => p.id === link.id);
+  const { flags, busy, tx, verifying, error } = link.read();
+  const chain = link.mode === 'testnet';
+  useEffect(() => {
+    if (!chain) return;
+    const timer = setInterval(() => void link.poll(), 1250);
+    return () => clearInterval(timer);
+  }, [chain, link]);
+  const players = lobby.players.map((p) => ({
+    ...p,
+    committed: flags?.find((q) => q.id === p.id)?.committed ?? p.committed,
+    revealed: flags?.find((q) => q.id === p.id)?.revealed ?? p.revealed,
+  }));
+  const me = players.find((p) => p.id === link.id);
   const locked = !!me?.ready || lobby.phase !== 'lobby';
   const left = Math.max(0, Math.ceil((link.deadline - now) / 1000));
   return (
@@ -121,7 +133,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
           ? 'Gizli sabotaj'
           : lobby.phase + ' · ' + left + ' sn'}
       </strong>
-      {lobby.players.map((p, i) => (
+      {players.map((p, i) => (
         <div key={p.id}>
           {link.names.get(p.id)} {i === 0 ? '· Oda sahibi' : ''} ·{' '}
           {p.dnf
@@ -135,14 +147,60 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
                   : 'Bekleniyor'}
         </div>
       ))}
-      {link.read().error && <p role="alert">{link.read().error}</p>}
+      {error && <p role="alert">{error}</p>}
+      {chain && (
+        <>
+          <small>Commit 20 sn · Reveal 10 sn</small>
+          {tx && (
+            <a
+              style={{ color: 'white' }}
+              href={'https://testnet.monadscan.com/tx/' + tx}
+              target="_blank"
+              rel="noreferrer"
+            >
+              İşlem · {tx.slice(0, 12)}…
+            </a>
+          )}
+          {busy && (
+            <strong>
+              {verifying
+                ? 'Yerleşim doğrulanıyor…'
+                : 'Cüzdan onayı veya makbuz bekleniyor…'}
+            </strong>
+          )}
+          {lobby.phase === 'lobby' && !me?.wallet && (
+            <button disabled={busy} onClick={link.action}>
+              Cüzdan bağla ve imzala
+            </button>
+          )}
+          {me?.wallet && <small>Cüzdan ✓ {me.wallet.slice(0, 8)}…</small>}
+          {verifying
+            ? error && (
+                <button disabled={busy} onClick={link.action}>
+                  Yerleşimi tekrar doğrula
+                </button>
+              )
+            : ((lobby.phase === 'commit' && !me?.committed) ||
+                (lobby.phase === 'reveal' && me?.committed && !me.revealed) ||
+                lobby.phase === 'resolving') && (
+                <button
+                  className="hot"
+                  disabled={busy || !left}
+                  onClick={link.action}
+                >
+                  {lobby.phase === 'resolving' ? 'Resolve' : lobby.phase} ·
+                  Cüzdanda onayla
+                </button>
+              )}
+        </>
+      )}
       {lobby.phase === 'lobby' && (
         <>
           <fieldset className="panel" disabled={locked}>
             <Choices plan={plan} setPlan={setPlan} />
             <button
               className="hot"
-              disabled={!me}
+              disabled={!me || (chain && !me.wallet)}
               onClick={() => link.prepare(true, plan)}
             >
               {locked ? 'Kilitlendi' : 'Seçimleri kilitle ve hazır ol'}
@@ -151,10 +209,12 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
           {link.host && (
             <button
               className="hot"
-              disabled={link.count < 2 || !lobby.players.every((p) => p.ready)}
+              disabled={
+                busy || link.count < 2 || !lobby.players.every((p) => p.ready)
+              }
               onClick={link.lock}
             >
-              Yarışı kilitle
+              {chain ? 'createRound · Cüzdanda onayla' : 'Yarışı kilitle'}
             </button>
           )}
         </>

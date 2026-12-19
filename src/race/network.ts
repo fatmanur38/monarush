@@ -5,7 +5,14 @@ import { point, pose, trackId } from './track.ts';
 import { seal, trackHash, validGrid } from './round.ts';
 import { networkSession } from './networkSession.ts';
 
+type Wallet = Awaited<
+  ReturnType<typeof import('../../contracts/browser.mjs').connectWallet>
+>;
 type Snapshot = {
+  busy?: boolean;
+  flags?: Lobby['players'];
+  tx?: string;
+  verifying?: boolean;
   lobby?: Lobby;
   layout?: Layout;
   results?: Result[];
@@ -20,6 +27,11 @@ export class Network implements Adapter {
   private seen = new Set<string>();
   private sealed?: ReturnType<typeof seal>;
   private grid?: Grid;
+  private wallet?: Wallet;
+  private plan?: Plan;
+  private pending?: Grid;
+  private proofs = new Map<string, string>();
+  private polling = false;
   private offset = 0;
   private play?: (p: Packet) => void;
   private unsubscribe: () => void;
@@ -85,6 +97,10 @@ export class Network implements Adapter {
   private reset() {
     this.snapshot = {};
     this.grid = undefined;
+    this.plan = undefined;
+    this.wallet = undefined;
+    this.pending = undefined;
+    this.proofs.clear();
     this.sealed = undefined;
     this.play = undefined;
     this.seen.clear();
@@ -97,6 +113,16 @@ export class Network implements Adapter {
   prepare = (locked: boolean, plan: Plan) => {
     if (
       locked &&
+      this.mode === 'testnet' &&
+      this.lobby?.phase === 'lobby' &&
+      this.wallet &&
+      !this.plan
+    ) {
+      this.plan = { ...plan };
+      this.send('ready', { ready: true, trackId });
+    }
+    if (
+      locked &&
       this.lobby?.phase === 'lobby' &&
       !this.sealed &&
       this.mode === 'local'
@@ -106,7 +132,95 @@ export class Network implements Adapter {
     }
     return () => {};
   };
+  async poll() {
+    const l = this.lobby;
+    if (
+      !l ||
+      !this.wallet ||
+      this.polling ||
+      l.chainRoundId === undefined ||
+      !['commit', 'reveal', 'resolving'].includes(l.phase)
+    )
+      return;
+    this.polling = true;
+    try {
+      const flags = await this.wallet.status(l);
+      if (this.lobby === l) this.patch({ flags });
+    } catch {
+      if (this.lobby === l && !this.snapshot.error)
+        this.patch({ error: 'Zincir durumu okunamadı. Yeniden deneniyor.' });
+    } finally {
+      this.polling = false;
+    }
+  }
+  action = async () => {
+    const l = this.lobby;
+    if (!l || this.mode !== 'testnet' || this.snapshot.busy) return;
+    const current = () =>
+      this.lobby?.challenge === l.challenge && this.lobby?.phase === l.phase;
+    this.patch({ busy: true, error: undefined });
+    try {
+      if (this.pending) {
+        const g = this.pending;
+        await this.wallet!.verify(l, g);
+        if (current()) {
+          this.grid = g;
+          this.pending = undefined;
+          this.send('ack', { trackHash });
+        }
+        return;
+      }
+      if (
+        l.phase === 'lobby' &&
+        !l.players.find((s) => s.id === this.id)?.wallet
+      ) {
+        const { connectWallet } = await import('../../contracts/browser.mjs');
+        const wallet = await connectWallet(
+          (window as Window & { ethereum?: unknown }).ethereum,
+          import.meta.env.VITE_MONAD_CONTRACT,
+          l,
+          this.id,
+        );
+        if (current()) {
+          this.wallet = wallet;
+          this.send('wallet', wallet.proof);
+        }
+        return;
+      }
+      if (!this.wallet || !this.plan) throw Error('Cüzdan ve seçim gerekli.');
+      const phase = l.phase;
+      const key =
+        phase === 'lobby'
+          ? JSON.stringify(l.players.map((p) => p.wallet))
+          : phase;
+      const hash =
+        this.proofs.get(key) ??
+        (await (phase === 'lobby'
+          ? this.wallet.create(l)
+          : this.wallet.act(l, this.plan)));
+      if (!current()) return;
+      this.proofs.set(key, hash);
+      this.patch({ tx: hash });
+      if (phase === 'lobby' || phase === 'resolving')
+        this.send(phase === 'lobby' ? 'lock' : 'resolved', { txHash: hash });
+      else void this.poll();
+    } catch (error) {
+      if (current())
+        this.patch({
+          error:
+            error instanceof Error
+              ? error.message.slice(0, 200)
+              : 'İşlem doğrulanamadı.',
+        });
+    } finally {
+      if (this.lobby?.challenge === l.challenge) {
+        this.patch({ busy: false });
+        if (this.pending && !current()) void this.action();
+      }
+    }
+  };
   lock = () => {
+    if (this.host && this.mode === 'testnet') void this.action();
     if (this.host && this.mode === 'local') this.send('lock');
   };
   private receive(p: Packet) {
@@ -137,9 +251,15 @@ export class Network implements Adapter {
         }
       }
     } else if (p.type === 'race:layout') {
-      if (!validGrid(l!, p) || this.mode !== 'local')
+      if (!validGrid(l!, p))
         return this.patch({ error: 'Yerleşim doğrulanamadı.' });
       if (l!.players.find((s) => s.id === this.id)?.dnf) return;
+      if (this.mode === 'testnet') {
+        this.pending = p;
+        this.patch({ verifying: true });
+        void this.action();
+        return;
+      }
       this.grid = p;
       this.send('ack', { trackHash });
     } else if (
@@ -158,6 +278,10 @@ export class Network implements Adapter {
       });
       this.patch({
         layout: { ...this.grid, startsAtMs: p.startsAtMs + this.offset },
+      });
+    } else if (p.type === 'race:verificationFailed' && p.playerId === this.id) {
+      this.patch({
+        error: 'Doğrulama başarısız. Makbuz kesinleşince tekrar dene.',
       });
     } else if (p.type === 'race:finish') {
       this.patch({ results: p.standings, reason: p.reason });

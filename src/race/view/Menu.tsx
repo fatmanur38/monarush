@@ -31,22 +31,29 @@ export function Menu({
   const [code, setCode] = useState('');
 
   const [settings, setSettings] = useState(false);
+  const [mode, setMode] = useState<'local' | 'testnet'>('local');
+  const missing = mode === 'testnet' && !import.meta.env.VITE_MONAD_CONTRACT;
   const [network, setNetwork] = useState<Network>();
   useEffect(() => () => network?.close(), [network]);
   function enter(create: boolean) {
-    const next = new Network(room, 'local', name.trim());
+    const next = new Network(room, mode, name.trim());
     setNetwork(next);
     if (create) room.create(name, next.mode);
     else room.join(name, code, next.mode);
   }
   const disabled =
-    !scene || !ready || !name.trim() || state.status === 'connecting';
+    missing ||
+    !scene ||
+    !ready ||
+    !name.trim() ||
+    state.status === 'connecting';
   const [link, setLink] = useState<Adapter>();
   const [layout, start] = useState<Layout>();
   useEffect(() => () => link?.close(), [link]);
   useEffect(() => {
     if (
       !scene ||
+      network ||
       link ||
       matchMedia('(prefers-reduced-motion: reduce)').matches
     )
@@ -59,7 +66,7 @@ export function Menu({
     return () => {
       if (map.style) map.stop();
     };
-  }, [scene, link]);
+  }, [scene, link, network]);
   if (network && scene)
     return (
       <NetworkRoom
@@ -118,6 +125,23 @@ export function Menu({
         </h1>
         <h3>Every Street Is a Racetrack</h3>
         <div className="panel">
+          <label>
+            Yarış modu
+            <select
+              value={mode}
+              onChange={(e) =>
+                setMode(e.target.value === 'testnet' ? 'testnet' : 'local')
+              }
+            >
+              <option value="local">YEREL SİMÜLASYON</option>
+              <option value="testnet">Monad Testnet</option>
+            </select>
+          </label>
+          {missing && (
+            <p role="alert">
+              Monad Testnet yapılandırılmadı. Kontrat adresi eksik.
+            </p>
+          )}
           <label>
             Oyuncu adı
             <input

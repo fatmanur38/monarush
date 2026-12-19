@@ -35,6 +35,7 @@ export class Race {
     this.respawn = []
     this.results = []
     this.layout = null
+    this.createdHash = undefined
     this.chainRoundId = undefined
     this.pending = false
     this.challenge = randomUUID()
@@ -65,6 +66,8 @@ export class Race {
       phase: this.phase,
       mode: this.loadChain ? 'testnet' : 'local',
       challenge: this.challenge,
+      contract: this.loadChain ? process.env.MONAD_CONTRACT : undefined,
+      createdHash: this.createdHash,
       chainRoundId: this.chainRoundId,
       players,
       trackId,
@@ -184,6 +187,7 @@ export class Race {
           return
         const remaining = Number(r.commitDeadline) * 1000 - this.now()
         if (remaining <= 0) return
+        this.createdHash = m.txHash
         this.chainRoundId = r.id
         this.revealEnd = Number(r.revealDeadline) * 1000
         this.transition('commit', remaining)
