@@ -198,3 +198,9 @@
 @media(prefers-reduced-motion:reduce){.raceHud.nitro:before{animation:none}.raceHud .rushNotice{animation:fadeRush 0s 1.4s forwards!important}}
 @media(max-width:720px){.raceHud>div{padding:6px}.power small,.navigation small{display:none}.power>div{font-size:12px;gap:4px}.raceHud .power{bottom:155px}.raceHud .navigation{top:95px}.raceHud .rushNotice{top:32%}}
 .raceHud .navigation[hidden]{display:none}
+.chainSteps{display:grid;grid-template-columns:1fr 1fr;list-style:none;padding:0;margin:0;gap:6px}
+.chainSteps li{border-top:3px solid var(--line);padding-top:4px;color:var(--muted);font-size:12px}
+.chainSteps [aria-current]{color:var(--cyan);border-color:currentColor}
+.rush .transaction{color:var(--cyan);font:600 12px monospace;overflow-wrap:anywhere}
+.rush .deadline{font-size:32px;font-style:italic}
+@media(max-height:680px){.rush .roster .roomCode{margin:0;padding-bottom:8px}.rush .roomCode h2{margin:0 0 7px}.rush .roster{gap:7px}}

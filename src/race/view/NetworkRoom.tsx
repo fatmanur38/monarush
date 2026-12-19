@@ -11,7 +11,7 @@ function Transactions({ link }: { link: Network }) {
       {Object.entries(link.read().transactions ?? {}).map(([hash, name]) => (
         <a
           key={hash}
-          style={{ color: 'white' }}
+          className="transaction"
           title={hash}
           href={'https://testnet.monadscan.com/tx/' + hash}
           target="_blank"
@@ -143,14 +143,25 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     primarySlot: 5,
     fallbackSlot: 10,
   });
-  const [now, tick] = useState(Date.now);
+  const [clock, tick] = useState(() => ({
+    phase: lobby.phase,
+    now: Date.now(),
+  }));
+  const now = clock.now;
   const [copied, copy] = useState(false);
-  useEffect(() => {
-    const timer = setInterval(() => tick(Date.now()), 200);
-    return () => clearInterval(timer);
-  }, []);
   const { flags, busy, waitingUntil, verifying, error, pollError } =
     link.read();
+  const timed = lobby.phase !== 'lobby' || !!waitingUntil;
+  useEffect(() => {
+    if (!timed) return;
+    const update = () => tick({ phase: lobby.phase, now: Date.now() });
+    const timer = setInterval(update, 200);
+    const initial = setTimeout(update, 0);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(timer);
+    };
+  }, [timed, lobby.phase]);
   const chain = link.mode === 'testnet';
   useEffect(() => {
     if (!chain) return;
@@ -182,6 +193,16 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     racing: 'Yarış',
     finished: 'Bitiş',
   }[phase];
+  const step =
+    phase === 'lobby'
+      ? me?.wallet
+        ? 2
+        : 1
+      : phase === 'commit'
+        ? 3
+        : phase === 'reveal'
+          ? 4
+          : 5;
   const ready = players.every((p) => p.ready);
   const owner = players.find(
     (p) =>
@@ -239,9 +260,11 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
                     ? 'Reveal ✓'
                     : chain && p.committed
                       ? 'Commit ✓'
-                      : p.ready
-                        ? 'Hazır'
-                        : 'Bekliyor'}
+                      : chain && (phase === 'commit' || phase === 'reveal')
+                        ? 'Commit bekliyor'
+                        : p.ready
+                          ? 'Hazır'
+                          : 'Bekliyor'}
               </span>
             </div>
           );
@@ -257,16 +280,50 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
                   : 'Oda sahibinin başlatması bekleniyor…'
             : null}
         </p>
+        {chain && (
+          <>
+            <ol className="chainSteps" aria-label="Monad Testnet aşamaları">
+              {[
+                'Cüzdan bağlantısı',
+                'Tur oluşturma',
+                'Commit',
+                'Reveal',
+                'Resolve',
+                'Pist doğrulaması',
+              ].map((name, i) => (
+                <li
+                  key={name}
+                  aria-current={step === i + 1 ? 'step' : undefined}
+                >
+                  {i + 1} · {name}
+                </li>
+              ))}
+            </ol>
+            {me?.wallet && <small>Cüzdan ✓ {me.wallet.slice(0, 8)}…</small>}
+            <Transactions link={link} />
+          </>
+        )}
         {!chain && <small>Çevrimiçi · Yerel simülasyon</small>}
       </aside>
       <div className="panel setup">
         <h2>{phase === 'lobby' || chain ? title : 'Pist hazırlanıyor'}</h2>
-        {phase !== 'lobby' && <strong className="deadline">{left} sn</strong>}
+        {phase !== 'lobby' && phase === clock.phase && (
+          <strong className="deadline">{left} sn</strong>
+        )}
         {error && <p role="alert">{error}</p>}
         {chain && (
           <>
-            <small>Commit 20 sn · Reveal 10 sn</small>
-            <Transactions link={link} />
+            {phase !== 'lobby' && (
+              <p>
+                {verifying
+                  ? 'Pist verileri kontrol ediliyor…'
+                  : phase === 'commit'
+                    ? 'Gizli seçimler kilitleniyor…'
+                    : phase === 'reveal'
+                      ? 'Seçimler açılıyor…'
+                      : 'Pist hesaplanıyor…'}
+              </p>
+            )}
             {pollError && !error && <span role="status">{pollError}</span>}
             {disabled && (
               <strong role="status">
@@ -284,7 +341,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
                 Cüzdan bağla ve oda imzasını onayla
               </button>
             )}
-            {me?.wallet && <small>Cüzdan ✓ {me.wallet.slice(0, 8)}…</small>}
+
             {verifying ? (
               error ? (
                 <button disabled={disabled} onClick={link.action}>
@@ -349,7 +406,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
                 {chain
                   ? submitted
                     ? 'createRound makbuzunu tekrar doğrula'
-                    : 'createRound · Cüzdanda onayla'
+                    : 'Tur oluştur · createRound işlemini cüzdanda onayla'
                   : 'Yarışı başlat'}
               </button>
             )}
