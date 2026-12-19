@@ -43,11 +43,17 @@ export class AvatarLayer implements CustomLayerInterface {
   private controller: BikeController;
   private lastFrame = 0;
   private remotes?: RemoteCars;
+  private room?: RoomClient;
   private unsubscribe?: () => void;
 
-  constructor(controller: BikeController, district?: District, room?: RoomClient) {
+  constructor(
+    controller: BikeController,
+    district?: District,
+    room?: RoomClient,
+  ) {
     this.district = district;
     this.controller = controller;
+    this.room = room;
     if (room) {
       this.remotes = new RemoteCars(room);
       this.unsubscribe = room.subscribe(() => this.map?.triggerRepaint());
@@ -58,19 +64,12 @@ export class AvatarLayer implements CustomLayerInterface {
     this.map = map;
 
     this.scene = new THREE.Scene();
-    if (this.district) this.streets = new Streetscape(this.district,map);
+    if (this.district) this.streets = new Streetscape(this.district, map);
 
     carLighting(this.scene);
 
-    this.car = buildCar();
-    this.car.traverse((o) => {
-      if (o.name === 'wheel') {
-        o.rotation.order = 'ZXY';
-        this.wheels.push(o);
-      }
-      if (o.name === 'brake-light' && o instanceof THREE.Mesh) this.brakeLight = o.material;
-    });
-    this.scene.add(this.car, this.tracks.mesh);
+    this.installCar();
+    this.scene.add(this.tracks.mesh);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: map.getCanvas(),
@@ -80,7 +79,31 @@ export class AvatarLayer implements CustomLayerInterface {
     this.renderer.autoClear = false;
   }
 
-  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
+  private installCar() {
+    if (this.car) {
+      this.scene.remove(this.car);
+      disposeCar(this.car);
+      this.wheels = [];
+      this.brakeLight = undefined;
+    }
+    this.car = buildCar(this.room?.getVehicle());
+    this.car.traverse((o) => {
+      if (o.name === 'wheel') {
+        o.rotation.order = 'ZXY';
+        this.wheels.push(o);
+      }
+      if (o.name === 'brake-light' && o instanceof THREE.Mesh)
+        this.brakeLight = o.material;
+    });
+    this.scene.add(this.car);
+  }
+
+  render(
+    _gl: WebGLRenderingContext | WebGL2RenderingContext,
+    args: CustomRenderMethodInput,
+  ) {
+    if (this.room && this.car.vehicle !== this.room.getVehicle())
+      this.installCar();
     const s = this.controller.state;
 
     // Place + steer the car at its live position.
@@ -92,31 +115,43 @@ export class AvatarLayer implements CustomLayerInterface {
 
     // Roll the wheels about their axle (X) for a sense of motion.
     const now = performance.now();
-    const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.05) : 0;
+    const dt = this.lastFrame
+      ? Math.min((now - this.lastFrame) / 1000, 0.05)
+      : 0;
     this.lastFrame = now;
     this.tracks.update(mc, scale, s.heading, driftAngle(s) > 0, now);
     for (const w of this.wheels) {
       const front = w.position.y > 0;
       if (front) w.rotation.z = -s.wheelAngle;
-      w.rotation.x -= s.speed * dt * (front ? 1 : 1 - s.rearLock) / 0.325;
+      w.rotation.x -= (s.speed * dt * (front ? 1 : 1 - s.rearLock)) / 0.325;
     }
-    if (this.brakeLight) this.brakeLight.emissiveIntensity = s.braking ? 2.8 : 0.35;
+    if (this.brakeLight)
+      this.brakeLight.emissiveIntensity = s.braking ? 2.8 : 0.35;
 
     const model = new THREE.Matrix4()
       .makeTranslation(mc.x, mc.y, mc.z)
       .scale(new THREE.Vector3(scale, -scale, scale));
 
-    const mvp = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix));
+    const mvp = new THREE.Matrix4().fromArray(
+      Array.from(args.defaultProjectionData.mainMatrix),
+    );
     const clip = mvp.multiply(model);
     // MapLibre provides a combined projection. Recover its eye in local
     // coordinates so the metal and windows reflect the correct viewing angle.
-    const eye = new THREE.Vector4(0,0,1,0).applyMatrix4(clip.clone().invert());
-    this.camera.position.set(eye.x/eye.w, eye.y/eye.w, eye.z/eye.w);
-    this.camera.up.set(0,0,1);
-    this.camera.lookAt(0,0,0);
+    const eye = new THREE.Vector4(0, 0, 1, 0).applyMatrix4(
+      clip.clone().invert(),
+    );
+    this.camera.position.set(eye.x / eye.w, eye.y / eye.w, eye.z / eye.w);
+    this.camera.up.set(0, 0, 1);
+    this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
-    this.camera.projectionMatrix.multiplyMatrices(clip,this.camera.matrixWorld);
-    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    this.camera.projectionMatrix.multiplyMatrices(
+      clip,
+      this.camera.matrixWorld,
+    );
+    this.camera.projectionMatrixInverse
+      .copy(this.camera.projectionMatrix)
+      .invert();
 
     const active = this.car.updateSignals(s, dt);
     const hasPeers = this.remotes?.update(this.scene, mc, scale, dt);
@@ -126,11 +161,12 @@ export class AvatarLayer implements CustomLayerInterface {
     // The avatar is the final layer, so keep depth testing local to its mesh.
     this.renderer.clearDepth();
     if (this.streets) {
-      this.streets.render(this.map,this.renderer,this.camera,s.lng,s.lat);
+      this.streets.render(this.map, this.renderer, this.camera, s.lng, s.lat);
       this.renderer.clearDepth();
     }
     this.renderer.render(this.scene, this.camera);
-    if (active || s.speed || this.tracks.mesh.visible || hasPeers) this.map.triggerRepaint();
+    if (active || s.speed || this.tracks.mesh.visible || hasPeers)
+      this.map.triggerRepaint();
   }
 
   onRemove() {

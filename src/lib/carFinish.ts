@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 type Brush = CanvasRenderingContext2D;
 
-function texture(width: number, height: number, draw: (ctx: Brush) => void) {
+export function texture(width: number, height: number, draw: (ctx: Brush) => void) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -58,17 +58,17 @@ export function contactShadow() {
   return mesh;
 }
 
-export function plateMap() {
+export function plateMap(number = "06 DHF 54", dealer = "ASYA OTO") {
   return texture(1024, 256, c => {
     c.fillStyle = '#101014'; c.fillRect(0, 0, 1024, 256);
     c.fillStyle = '#f6f6ef'; c.fillRect(12, 12, 1000, 190);
     c.fillStyle = '#192e80'; c.fillRect(12, 12, 89, 190);
     c.textAlign = 'center';
     c.fillStyle = 'white'; c.font = 'bold 41px Arial'; c.fillText('TR', 56, 180);
-    c.font = 'bold 38px Arial'; c.fillText('ASYA OTO', 512, 241);
-    c.font = 'bold 23px Arial'; c.fillText('KAYSERİ', 94, 236);
+    c.font = 'bold 38px Arial'; c.fillText(dealer, 512, 241);
+    c.font = 'bold 23px Arial'; c.fillText(dealer==='ASYA OTO'?'KAYSERİ':'', 94, 236);
     c.fillStyle = '#101014'; c.font = 'bold 181px Arial';
-    c.fillText('06 DHF 54', 556, 170, 886);
+    c.fillText(number, 556, 170, 886);
   });
 }
 

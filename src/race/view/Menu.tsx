@@ -10,6 +10,7 @@ import type { RoomClient } from '../../lib/multiplayer';
 import './race.css';
 
 export function Menu({
+  garage,carName,
   scene,
   connect = localAdapter,
   room,
@@ -18,6 +19,7 @@ export function Menu({
   toggle,
   ready,
 }: {
+  garage:()=>void;carName:string;
   scene?: Scene;
   connect?: Connect;
   room: RoomClient;
@@ -193,6 +195,7 @@ export function Menu({
           >
             Tek kişilik yarış
           </button>
+          <button onClick={garage}>Garaj · {carName}</button>
           <button onClick={free}>Serbest sürüş →</button>
           <div className="pair">
             <button onClick={() => setSettings(!settings)}>Ayarlar</button>
@@ -204,7 +207,7 @@ export function Menu({
                 Motor sesi{' '}
                 <input type="checkbox" checked={sound} onChange={toggle} />
               </label>
-              <p>WASD sürüş · Space drift · Q/E bakış · V kamera</p>
+              <p>WASD sürüş · Space drift · Q/E bakış · V kamera · H korna · L selektör</p>
             </>
           )}
         </div>

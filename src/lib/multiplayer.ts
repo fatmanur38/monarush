@@ -1,3 +1,4 @@
+import type {Vehicle} from './car';
 import type { Mode, Packet } from '../race/protocol';
 export interface PlayerState {
   lng: number;
@@ -6,6 +7,7 @@ export interface PlayerState {
   speed: number;
   wheelAngle: number;
   braking: boolean;
+  vehicle?:Vehicle;
   horn?: boolean;
   flash?: boolean;
   highBeam?: boolean;
@@ -133,6 +135,13 @@ export class RoomClient {
     this.snapshot = { ...this.snapshot, ...patch };
     for (const l of this.listeners) l();
   }
+  private vehicle:Vehicle = 'rio';
+  getVehicle=()=>this.vehicle;
+  selectVehicle=(vehicle:Vehicle)=>{
+    this.vehicle=vehicle;
+    if(this.local)this.updateLocal(this.local);
+    this.change({});
+  };
   updateLocal = (state: PlayerState) => {
     this.local = {
       lng: state.lng,
@@ -141,6 +150,7 @@ export class RoomClient {
       speed: state.speed,
       wheelAngle: state.wheelAngle,
       braking: state.braking,
+      vehicle:this.vehicle,
       horn: !!state.horn, flash: !!state.flash, highBeam: !!state.highBeam,
     };
   };
@@ -234,7 +244,7 @@ export class RoomClient {
       } else if (data.type === 'welcome') {
         this.clearWait();
         this.attempt = 0;
-        if (!create) this.local = { ...data.spawn };
+        if (!create) this.updateLocal(data.spawn);
         this.change({
           status: 'online',
           notice: '',

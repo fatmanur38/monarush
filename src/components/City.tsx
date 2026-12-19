@@ -1,3 +1,4 @@
+import {vehicles,type Vehicle} from '../lib/car';
 import type { Scene } from '../race/view/Race';
 import { Menu } from '../race/view/Menu';
 import SquareTour from './SquareTour';
@@ -16,6 +17,8 @@ import type { RoomClient } from '../lib/multiplayer';
 import PeerMarkers from './PeerMarkers';
 
 interface Props {
+  vehicle:Vehicle;
+  garage:()=>void;
   menu: boolean;
   setMenu: (value:boolean)=>void;
   dest: Destination;
@@ -26,7 +29,7 @@ interface Props {
   room: RoomClient;
 }
 
-export default function City({ menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
+export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
   const [honking,setHonking]=useState(false);
@@ -153,7 +156,7 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
       <div ref={ref} className="map" />
       {ready && <PeerMarkers map={ready} client={room} />}
 
-      {menu ? <Menu scene={scene} room={room} ready={!!ready} free={()=>setMenu(false)} sound={soundOn} toggle={toggleSound}/> : <>
+      {menu ? <Menu garage={garage} carName={vehicles[vehicle].name} scene={scene} room={room} ready={!!ready} free={()=>setMenu(false)} sound={soundOn} toggle={toggleSound}/> : <>
       {!blocked && <button className="home" onClick={()=>setMenu(true)}>MONARUSH</button>}
       {!tour && (
         <div className="top-right">
@@ -188,7 +191,7 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
           {inKayseri(dest.center) && !/kayseri/i.test(roadName || dest.name) && 'Kayseri · '}
           {roadName || dest.name}
         </h2>
-        <p>Kia Rio · 06 DHF 54</p>
+        <p>{vehicles[vehicle].name} · {vehicles[vehicle].plate}</p>
       </div>
       {searchOpen && (
         <div className="destination-panel">

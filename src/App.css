@@ -469,3 +469,39 @@ kbd {
 @media (max-height: 560px) {
   .vehicle-signals { bottom: 105px; }
 }
+.vehicle-picker {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0a111cf0;
+  border: 1px solid #ffffff29;
+  border-radius: 14px;
+  display: flex;
+  padding: 6px;
+  width: min(92vw, 460px);
+  gap: 4px;
+}
+.vehicle-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 9px;
+  background: none;
+  color: #d5d9de;
+  font: 700 14px system-ui;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 14px 6px;
+  cursor: pointer;
+}
+.vehicle-picker i { flex: 0 0 13px; height: 13px; border-radius: 50%; }
+.vehicle-picker button[aria-pressed=true] { background: #302554; border-color: #aa98f2; color: white; }
+@media(max-height:600px) {
+  .garage-info {top:12px;left:12px}
+  .garage-info h2 {font-size:18px;margin:4px 0}
+  .garage-info p,.garage-info .plate {display:none}
+  .vehicle-picker {bottom:8px}
+  .vehicle-picker button {padding:7px 4px}
+}

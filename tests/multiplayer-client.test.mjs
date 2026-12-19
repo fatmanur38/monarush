@@ -71,3 +71,21 @@ test('signals reach peers, clear on release and are never inherited at spawn', a
   a.updateLocal({...state, horn: false});
   await wait(b, s => !s.peers[0].state.horn && !s.peers[0].state.flash);
 });
+
+test('the selected car follows its driver through joining and live garage changes', async t=>{
+  const {a,b}=await fixture(t);
+  a.selectVehicle('linea');
+  a.create('Linea');
+  const host=await wait(a,s=>s.status==='online');
+  b.join('Rio',host.room);
+  const guest=await wait(b,s=>s.status==='online');
+  assert.equal(guest.peers[0].state.vehicle,'linea');
+  assert.notEqual(guest.spawn.vehicle,'linea');
+  assert.equal(b.getLocal().vehicle,'rio');
+  b.selectVehicle('linea');
+  await wait(a,s=>s.peers[0]?.state.vehicle==='linea');
+  a.selectVehicle('rio');
+  await wait(b,s=>!s.peers[0].state.vehicle);
+  b.leave();
+  assert.equal(b.getVehicle(),'linea');
+});
