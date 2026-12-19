@@ -8,16 +8,16 @@ await guarded(async () => {
   )
   build()
   const { client, address, rpc, wallet } = await setup()
-  requireSafe(address, 'Verified MONAD_CONTRACT required')
+  requireSafe(address, 'Verified MONAD_V2_CONTRACT required')
   const wallets = [wallet('A'), wallet('B')]
   requireSafe(
     wallets[0].account.address !== wallets[1].account.address,
     'Use distinct wallets',
   )
   for (const [i, w] of wallets.entries())
-    await budget(client, w.account.address, i === 0 ? 1100000n : 200000n)
+    await budget(client, w.account.address, i === 0 ? 1800000n : 450000n)
   const file = new URL(
-    './deployments/round-' + Date.now() + '.json',
+    './deployments/round-v2-' + Date.now() + '.json',
     import.meta.url,
   )
   const result = await runRound({

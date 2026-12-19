@@ -1,3 +1,6 @@
+import { runRound } from './round-check.mjs'
+import { catalog, cost, strategyOf } from '../server/strategy.mjs'
+import { assertV2Abi } from './testnet.mjs'
 import { verifyResolved } from './browser.mjs'
 // Disposable local Anvil accounts only. Run with node smoke.mjs after forge build.
 import { spawn } from 'node:child_process'
@@ -11,7 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const proc = spawn(
   'anvil',
-  ['--silent', '--port', '18547', '--block-time', '1'],
+  ['--silent', '--host', '127.0.0.1', '--port', '18547', '--block-time', '1'],
   { stdio: 'ignore' },
 )
 try {
@@ -82,13 +85,64 @@ try {
       energy: ref.balances[a],
     })),
   )
-  const lobby = { chainRoundId: Number(id), players: accounts.map(id => ({ id })) }
+  const lobby = {
+    chainRoundId: Number(id),
+    players: accounts.map((id) => ({ id })),
+  }
   verifyResolved(event, final, lobby, ref)
-  assert.throws(() => verifyResolved(event, final, lobby, { ...ref, balances: {} }))
+  assert.throws(() =>
+    verifyResolved(event, final, lobby, { ...ref, balances: {} }),
+  )
   console.table(
     [created, ...commits, ...reveals, resolved].map(
       ({ gasUsed, elapsedMs }) => ({ gasUsed, elapsedMs }),
     ),
+  )
+
+  const v2 = JSON.parse(readFileSync('out/RaceRoomV2.sol/RaceRoomV2.json'))
+  assertV2Abi(v2.abi)
+  const deployment = await wallets[0].deployContract({
+    abi: v2.abi,
+    bytecode: v2.bytecode.object,
+  })
+  const { contractAddress: address } = await client.waitForTransactionReceipt({
+    hash: deployment,
+  })
+  const base = strategyOf(choices[0])
+  const samples = [1, 2, 3].map((trapType) => ({ ...base, trapType }))
+  for (const [key, [, max]] of Object.entries(catalog))
+    for (let n = 1; n <= max; n++) samples.push({ ...base, [key]: n })
+  for (const s of samples) {
+    const price = await client.readContract({
+      address,
+      abi: v2.abi,
+      functionName: 'quote',
+      args: [s],
+    })
+    assert.equal(price, cost(s))
+  }
+  await assert.rejects(
+    adapter(contractAddress, 'http://127.0.0.1:18547', true, 2).check(),
+  )
+  const report = await runRound({
+    client,
+    wallets: wallets.slice(0, 2),
+    address,
+    local: true,
+    rulesVersion: 2,
+    rpc: 'http://127.0.0.1:18547',
+  })
+  assert.equal(report.verified, true)
+  assert.equal(report.transactions.length, 6)
+  console.log(
+    'Anvil V2',
+    report.transactions.length,
+    'transactions, gas',
+    report.totalGas,
+    'prices',
+    samples.length,
+    'balances',
+    report.layout.mkrBalances,
   )
 } finally {
   proc.kill()

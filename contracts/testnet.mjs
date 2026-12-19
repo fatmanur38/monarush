@@ -13,7 +13,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { monadTestnet as chain } from 'viem/chains'
 import { trackHash } from '../server/chaos.mjs'
 import track from '../server/track.json' with { type: 'json' }
-import abi from './RaceRoom.abi.json' with { type: 'json' }
+import { v2Abi } from './adapter.mjs'
 import assert from 'node:assert/strict'
 
 export const explorer = 'https://testnet.monadscan.com'
@@ -56,6 +56,22 @@ export async function finalized(client, receipt) {
   }
   requireSafe(false, 'Finality timed out. Verify the existing hash again.')
 }
+// Ignore compiler-only type names and ABI defaults omitted by parseAbi.
+export function assertV2Abi(actual) {
+  const normalize = (items) =>
+    JSON.parse(
+      JSON.stringify(
+        [...items].sort((a, b) => a.name.localeCompare(b.name)),
+        (k, v) =>
+          k === 'internalType' ||
+          (k === 'name' && v === '') ||
+          (['indexed', 'anonymous'].includes(k) && v === false)
+            ? undefined
+            : v,
+      ),
+    )
+  assert.deepEqual(normalize(actual), normalize(v2Abi))
+}
 export async function setup() {
   const file = new URL('./.env.testnet', import.meta.url)
   const env = { ...process.env }
@@ -82,16 +98,23 @@ export async function setup() {
   const head = await client.getBlock({ blockTag: 'finalized' })
   requireSafe(head.number != null, 'Finalized block unavailable')
   const artifact = json(
-    new URL('./out/RaceRoom.sol/RaceRoom.json', import.meta.url),
+    new URL('./out/RaceRoomV2.sol/RaceRoomV2.json', import.meta.url),
   )
-  assert.deepEqual(artifact.abi, abi)
+  assertV2Abi(artifact.abi)
   requireSafe(
     track.rulesVersion === 1 &&
       artifact.deployedBytecode.object.includes(trackHash.slice(2)),
     'Check track and rules against RaceRoom build',
   )
-  const record = json(manifest)
-  const address = env.MONAD_CONTRACT || record.contractAddress
+  const record = json(manifest).v2
+  requireSafe(
+    record?.rulesVersion === 2 &&
+      record.contractName === 'RaceRoomV2' &&
+      record.chainId === 10143 &&
+      record.trackHash === trackHash,
+    'Invalid V2 manifest',
+  )
+  const address = env.MONAD_V2_CONTRACT || record.contractAddress
   if (address && record.contractAddress)
     assert.equal(getAddress(address), getAddress(record.contractAddress))
   if (address) {
@@ -123,7 +146,7 @@ export async function setup() {
     record,
     address,
     wallet,
-    deployHash: env.MONAD_DEPLOY_TX || record.deploymentTransactionHash,
+    deployHash: env.MONAD_V2_DEPLOY_TX || record.deploymentTransactionHash,
   }
 }
 export function build() {
