@@ -65,6 +65,21 @@ export function course(
         );
     else block(g, c, 0, 0, 0.06, 7, 0.18, 0.05);
   });
+  // Batch the static gate pieces by colour. Only the crates and traps change.
+  const batches: T.InstancedMesh[] = [];
+  scene.updateMatrixWorld(true);
+  for (const material of materials.values()) {
+    const pieces: T.Matrix4[] = [];
+    scene.traverse((node) => {
+      if (node instanceof T.Mesh && node.material === material)
+        pieces.push(node.matrixWorld);
+    });
+    const batch = new T.InstancedMesh(cube, material, pieces.length);
+    pieces.forEach((matrix, index) => batch.setMatrixAt(index, matrix));
+    batches.push(batch);
+  }
+  scene.clear();
+  scene.add(...batches);
   const crates = boxes.map((p) => {
     const g = group(p);
     block(g, 0x4215ba, 0, 0, 0, 1.25, 1.25, 1.25);
@@ -143,6 +158,7 @@ export function course(
       renderer.render(scene, camera);
     },
     onRemove() {
+      batches.forEach((batch) => batch.dispose());
       cube.dispose();
       materials.forEach((m) => m.dispose());
       renderer.dispose();
