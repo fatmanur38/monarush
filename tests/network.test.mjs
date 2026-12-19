@@ -115,3 +115,72 @@ test('two independent RoomClients race through all six gates and rematch', async
   b.client.leave();
   await until(() => a.count === 1);
 });
+
+test('invalid layouts cannot release the grid and testnet never signs for another contract', async () => {
+  const {
+    default: { lobby, layoutLocal: g },
+  } = await import('../server/race-examples.json', { with: { type: 'json' } });
+  const l = { ...lobby, phase: 'resolving' };
+  assert.equal(validGrid(l, g), true);
+  for (const patch of [
+    { mode: 'testnet' },
+    { trackHash: 'bad' },
+    { roundId: 1 },
+    { balances: { A: 100, B: 85 } },
+    { placements: [g.placements[0], g.placements[0]] },
+  ]) {
+    assert.equal(validGrid(l, { ...g, ...patch }), false);
+  }
+  const { connectWallet } = await import('../contracts/browser.mjs');
+  await assert.rejects(
+    connectWallet(
+      {},
+      '0x' + '11'.repeat(20),
+      { contract: '0x' + '22'.repeat(20) },
+      'A',
+    ),
+    /eşleşmiyor/,
+  );
+});
+
+test('the adapter drops replayed, stale and non-target impacts and refuses a local lobby in testnet', async () => {
+  const {
+    default: { lobby, layoutLocal },
+  } = await import('../server/race-examples.json', { with: { type: 'json' } });
+  let receive;
+  const client = {
+    listenRace(fn) {
+      receive = fn;
+      return () => {};
+    },
+    getSnapshot: () => ({ id: 'A', peers: [] }),
+  };
+  const chain = new Network(client, 'testnet', 'A');
+  receive(lobby);
+  assert.equal(chain.lobby, undefined);
+  assert.equal(chain.mode, 'testnet');
+  assert.ok(chain.read().error);
+  chain.close();
+  const link = new Network(client, 'local', 'A');
+  receive({ ...lobby, serverNowMs: Date.now() });
+  const car = { speed: 100 };
+  const s = link.session(layoutLocal, car);
+  const hit = {
+    type: 'race:effect',
+    eventId: 'hit',
+    roundId: 0,
+    targetId: 'A',
+    effect: 'bomb',
+    endsAtMs: Date.now() + 1500,
+  };
+  receive({ ...hit, targetId: 'B', eventId: 'other' });
+  receive({ ...hit, roundId: 2 });
+  assert.equal(car.speed, 100);
+  receive(hit);
+  receive(hit);
+  assert.equal(car.speed, 38);
+  s.close();
+  receive({ ...hit, eventId: 'late' });
+  assert.equal(car.speed, 38);
+  link.close();
+});
