@@ -31,7 +31,7 @@ export function market(address, rpc = 'https://testnet-rpc.monad.xyz') {
   const config = { address, abi };
   const client = createPublicClient({
     chain,
-    transport: http(rpc, { retryCount: 0, timeout: 8000 }),
+    transport: http(rpc, { retryCount: 3, retryDelay: 250, timeout: 8000 }),
     cacheTime: 0,
     pollingInterval: 1000,
   });
