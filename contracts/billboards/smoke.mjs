@@ -68,10 +68,31 @@ try {
   const api = market(contractAddress, rpc);
   const actor = await api.connect(provider);
   const { rows } = await api.read();
-  assert.equal(rows[0].price, 5000000000000000n);
-  const tx = await api.rent(provider, actor, 1, 3, rows[0].price, () => {});
-  assert.equal((await api.read()).rows[0].creativeId, 3);
-  await assert.rejects(api.verify(tx, actor, 1, 2, rows[0].price));
+  assert.deepEqual(
+    rows.map((r) => r.price),
+    [5000000000000000n, 8000000000000000n, 10000000000000000n],
+  );
+  const tx = await api.rent(provider, actor, 1, 2, rows[0].price, () => {});
+  const after = (await api.read()).rows;
+  assert.equal(after[0].creativeId, 2); // MAKAROCOIN
+  assert.equal(after[0].advertiser, actor);
+  assert.deepEqual(after.slice(1), rows.slice(1));
+  for (const id of [1n, 2n, 3n]) {
+    assert.equal(
+      await client.readContract({
+        address: contractAddress,
+        abi,
+        functionName: 'isAvailable',
+        args: [id],
+      }),
+      id !== 1n,
+    );
+  }
+  console.log(
+    'Anvil rental gas',
+    String((await client.getTransactionReceipt({ hash: tx })).gasUsed),
+  );
+  await assert.rejects(api.verify(tx, actor, 1, 5, rows[0].price));
   await assert.rejects(
     api.rent(provider, actor, 1, 4, rows[0].price, () => {}),
   );
