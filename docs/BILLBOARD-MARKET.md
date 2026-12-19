@@ -18,7 +18,7 @@ Her pano birleştirilmiş taşıyıcı geometri ve 16:9 yüzey kullanır. En faz
 
 ## Reklam ve kiralama
 
-Onaylı creativeId değerleri 1 MONARUSH, 2 MAKAROCOIN, 3 ERU Blockchain, 4 FATOKILL ve 5 Your Brand Here. Bunlar örnek reklamlardır. Dış URL ve kullanıcı dosyası alınmaz. Herhangi bir görseli değiştirmek aktif kiralamaları da etkiler. Katalog kimliklerini sabit tut. Yeni ID eklemek mevcut sürümde kontrat ve istemci güncellemesi gerektirir.
+Onaylı creativeId değerleri 1 MONARUSH, 2 MAKAROCOIN, 3 ERU Blockchain, 4 FATOKILL ve 5 Better Call Saul. Mid Race panosu boşken Better Call Saul görünür. Aktif kiralama boyunca kiracının seçtiği reklam gösterilir. Bunlar örnek reklamlardır. Dış URL ve kullanıcı dosyası alınmaz. Herhangi bir görseli değiştirmek aktif kiralamaları da etkiler. Katalog kimliklerini sabit tut. Yeni ID eklemek mevcut sürümde kontrat ve istemci güncellemesi gerektirir.
 
 `BillboardMarket.sol` ödemeyi native test MON olarak alır. Her ID için son kayıt saklanır. `isAvailable`, blok zamanı bitişe ulaştığında true döner. Eski kayıt tarihçe olarak okunabilir. Süreyi sonlandırmak için işlem gönderilmez. `withdraw()` yalnız constructor içinde belirlenen alıcı tarafından çağrılabilir ve tüm bakiyeyi o adrese yollar. Bu adres sonradan değiştirilemez.
 
