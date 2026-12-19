@@ -1,3 +1,5 @@
+import { availableVehicle } from './market/vehicles/showroom';
+import { freeModel } from './market/vehicles/catalog';
 import { vehicles, type Vehicle } from './lib/car';
 import { useEffect, useState } from 'react';
 import Globe from './components/Globe';
@@ -19,8 +21,8 @@ export default function App() {
   const [map, setMap] = useState<Map | null>(null);
   const [room] = useState(() => {
     const client = new RoomClient();
-    if (localStorage.getItem('monarush.vehicle') === 'linea')
-      client.selectVehicle('linea');
+    const saved = availableVehicle(localStorage.getItem('monarush.vehicle'));
+    if (freeModel(saved)) client.selectVehicle(saved);
     return client;
   });
   const choose = (vehicle: Vehicle) => {
@@ -64,7 +66,7 @@ export default function App() {
             className="garage-btn back-btn"
             onClick={() => setGarage(true)}
           >
-            Garaj · {vehicles[vehicle].plate}
+            Garaj · {vehicle === 'rio' || vehicle === 'linea' ? vehicles[vehicle].plate : vehicles[vehicle].name}
           </button>
         </>
       )}

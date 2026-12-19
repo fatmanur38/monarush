@@ -7,16 +7,9 @@ import { carLighting } from '../lib/carFinish';
 import { configured, injected, market } from '../lib/vehicleOwnership';
 import { formatEther } from '../../contracts/vehicles/chain.mjs';
 import { catalog } from '../market/vehicles/catalog';
+import { modelUrl, loadModel, disposeModel } from '../market/vehicles/showroom';
 import '../market/vehicles/garage.css';
-
-// App restores this legacy preference synchronously before Garage mounts.
-// Never restore a paid selection across wallet sessions.
-if (
-  typeof window !== 'undefined' &&
-  localStorage.getItem('monarush.vehicle') === 'linea'
-)
-  localStorage.removeItem('monarush.vehicle');
-
+const options = catalog.filter((item) => !('length' in item) || modelUrl(item));
 export default function Garage({
   onClose,
   vehicle,
@@ -26,9 +19,11 @@ export default function Garage({
   vehicle: Vehicle;
   choose: (v: Vehicle) => void;
 }) {
-  const [preview, setPreview] = useState(vehicle);
+  const [preview, setPreview] = useState<Vehicle>(vehicle);
   const state = useSyncExternalStore(market.subscribe, market.snapshot);
-  const item = catalog.find((entry) => entry.modelKey === preview)!;
+  const item = options.find((entry) => entry.modelKey === preview)!;
+  const [loading, setLoading] = useState('');
+  const [retry, setRetry] = useState(0);
   const owned = market.canUse(item.vehicleId);
   const price = (entry: (typeof catalog)[number]) => {
     const quote = state.quotes[entry.vehicleId];
@@ -47,13 +42,13 @@ export default function Garage({
     scene.background = new THREE.Color('#17132b');
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     camera.up.set(0, 0, 1);
-    camera.position.set(3.6, preview === 'linea' ? 5.1 : -4.8, 2.16);
+    camera.position.set(3.6, preview !== 'rio' ? 5.1 : -4.8, 2.16);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     container.appendChild(renderer.domElement);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0, 0.79);
+    controls.target.set(0, 0, preview === 'isuzu' ? 1.21 : 0.79);
     controls.enablePan = false;
     controls.enableDamping = true;
     controls.minDistance = 3;
@@ -61,8 +56,25 @@ export default function Garage({
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.update();
     carLighting(scene);
-    const car = buildCar(preview);
-    scene.add(car);
+    let disposed = false;
+    let imported: THREE.Group | undefined;
+    const car = 'length' in item ? undefined : buildCar(item.modelKey);
+    if (car) scene.add(car);
+    if ('length' in item) {
+      loadModel(item)
+        .then((model) => {
+          if (disposed) {
+            disposeModel(model);
+            return;
+          }
+          imported = model;
+          scene.add(model);
+          setLoading('');
+        })
+        .catch(() => {
+          if (!disposed) setLoading('error');
+        });
+    }
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(8, 64),
       new THREE.MeshStandardMaterial({ color: 0x312b48, roughness: 0.8 }),
@@ -75,7 +87,9 @@ export default function Garage({
       camera.aspect = width / height;
       camera.position
         .sub(controls.target)
-        .setLength(Math.max(6.3, 7.4 / camera.aspect))
+        .setLength(
+          Math.max(6.3, 7.4 / camera.aspect) * (preview === 'isuzu' ? 1.45 : 1),
+        )
         .add(controls.target);
       camera.updateProjectionMatrix();
     });
@@ -91,14 +105,16 @@ export default function Garage({
       cancelAnimationFrame(raf);
       resize.disconnect();
       controls.dispose();
-      disposeCar(car);
+      disposed = true;
+      if (car) disposeCar(car);
+      if (imported) disposeModel(imported);
       scene.environment?.dispose();
       ground.geometry.dispose();
       ground.material.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [preview]);
+  }, [preview, item, retry]);
   return (
     <div
       className="garage vehicle-market"
@@ -129,15 +145,23 @@ export default function Garage({
       <div className="vm-stage">
         <div ref={ref} className="garage-canvas" />
         <div className="vm-info">
-          <span>GARAJ / 0{item.vehicleId + 1}</span>
+          <span>GARAJ / 0{options.indexOf(item) + 1}</span>
           <h2 id="garage-title">{item.name}</h2>
-          <div className="plate">
-            <b>TR</b>
-            {vehicles[preview].plate}
-          </div>
+          {!('length' in item) ? (
+            <div className="plate">
+              <b>TR</b>
+              {vehicles[item.modelKey].plate}
+            </div>
+          ) : (
+            <span>{item.detail}</span>
+          )}
         </div>
         <p className="vm-hint">
-          Döndürmek için sürükle · Yaklaşmak için kaydır
+          {loading === 'loading'
+            ? 'Model yükleniyor…'
+            : loading === 'error'
+              ? 'Model yüklenemedi'
+              : 'Döndürmek için sürükle · Yaklaşmak için kaydır'}
         </p>
       </div>
       <section className="vm-shop" aria-label="Araç mağazası">
@@ -145,20 +169,28 @@ export default function Garage({
           ARAÇLAR <small>MONAD TESTNET</small>
         </header>
         <div className="vm-list">
-          {catalog.map((entry) => (
+          {options.map((entry) => (
             <button
               key={entry.modelKey}
               aria-pressed={preview === entry.modelKey}
-              onClick={() => setPreview(entry.modelKey)}
+              onClick={() => {
+                if (entry === item) return;
+                setLoading('length' in entry ? 'loading' : '');
+                setPreview(entry.modelKey);
+              }}
             >
               <span>
                 <i style={{ background: entry.color }} />
                 {entry.name}
               </span>
-              <small>{vehicles[entry.modelKey].name}</small>
+              <small>
+                {'detail' in entry
+                  ? entry.detail
+                  : vehicles[entry.modelKey].name}
+              </small>
               <strong>{price(entry)}</strong>
               <small>
-                {entry.vehicleId === 0
+                {entry.access === 'free'
                   ? 'ÜCRETSİZ'
                   : market.canUse(entry.vehicleId)
                     ? 'SAHİPSİN'
@@ -168,44 +200,77 @@ export default function Garage({
             </button>
           ))}
         </div>
-        <div className="vm-wallet">
-          <b>
-            {state.account
-              ? state.account.slice(0, 6) + '…' + state.account.slice(-4)
-              : 'Cüzdan bağlı değil'}
-          </b>
-          {configured && (
-            <button
-              disabled={state.busy}
-              onClick={() => {
-                close.current?.focus();
-                void market.connect(injected());
-              }}
-            >
-              {state.account ? 'Yenile' : 'Cüzdan bağla'}
-            </button>
-          )}
-        </div>
-        <div role="status">
-          {state.message}{' '}
-          {state.hash && (
-            <a
-              target="_blank"
-              rel="noreferrer"
-              href={'https://testnet.monadscan.com/tx/' + state.hash}
-            >
-              İşlem {state.hash.slice(0, 10)}… ↗
-            </a>
-          )}
-        </div>
-        {owned ? (
+        {item.access === 'contract' && (
+          <>
+            <div className="vm-wallet">
+              <b>
+                {state.account
+                  ? state.account.slice(0, 6) + '…' + state.account.slice(-4)
+                  : 'Cüzdan bağlı değil'}
+              </b>
+              {configured && (
+                <button
+                  disabled={state.busy}
+                  onClick={() => {
+                    close.current?.focus();
+                    void market.connect(injected());
+                  }}
+                >
+                  {state.account ? 'Yenile' : 'Cüzdan bağla'}
+                </button>
+              )}
+            </div>
+            <div role="status">
+              {state.message}{' '}
+              {state.hash && (
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={'https://testnet.monadscan.com/tx/' + state.hash}
+                >
+                  İşlem {state.hash.slice(0, 10)}… ↗
+                </a>
+              )}
+            </div>
+          </>
+        )}
+        {'source' in item && (
+          <div role="status">
+            <a href={item.source} target="_blank" rel="noreferrer">
+              {item.author} · Sketchfab
+            </a>{' '}
+            ·{' '}
+            {item.modelKey === 'isuzu' ? (
+              'Standard'
+            ) : (
+              <a
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY 4.0
+              </a>
+            )}{' '}
+            · Optimize edildi
+          </div>
+        )}
+        {loading === 'error' ? (
+          <button
+            onClick={() => {
+              setLoading('loading');
+              setRetry((x) => x + 1);
+            }}
+          >
+            Tekrar dene
+          </button>
+        ) : owned ? (
           <button
             className="vm-action"
-            disabled={preview === vehicle}
+            disabled={preview === vehicle || !!loading}
             onClick={() => {
               if (market.select(item.vehicleId, () => choose('rio'))) {
                 close.current?.focus();
-                choose(preview);
+                choose(item.modelKey);
               }
             }}
           >
@@ -214,7 +279,7 @@ export default function Garage({
         ) : (
           <button
             className="vm-action"
-            disabled={state.busy || !configured || !state.account}
+            disabled={!!loading || state.busy || !configured || !state.account}
             onClick={() => {
               close.current?.focus();
               void market.buy(item.vehicleId);

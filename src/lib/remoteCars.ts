@@ -1,3 +1,4 @@
+import { availableVehicle } from '../market/vehicles/showroom';
 import type { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
@@ -37,7 +38,7 @@ export class RemoteCars {
     }
     for (const peer of peers) {
       let item = this.cars.get(peer.id);
-      const vehicle = peer.state.vehicle === 'linea' ? 'linea' : 'rio';
+      const vehicle = availableVehicle(peer.state.vehicle);
       if (item && item.car.vehicle !== vehicle) {
         scene.remove(item.car);
         disposeCar(item.car);
