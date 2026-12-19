@@ -1,3 +1,4 @@
+import { feed, faces } from '../../market/billboards/feed';
 import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl';
 import * as T from 'three';
 import { gates, pose, localPosition } from '../../race/track';
@@ -15,6 +16,7 @@ export function billboardLayer(driver: {
     .scale(new T.Vector3(unit, -unit, unit));
   const camera = new T.Camera();
   let boards: ReturnType<typeof models>;
+  let unsubscribe: () => void;
   let renderer: T.WebGLRenderer;
   return {
     id: 'sivas-billboards',
@@ -24,6 +26,12 @@ export function billboardLayer(driver: {
       renderer = new T.WebGLRenderer({ canvas: map.getCanvas(), context });
       renderer.autoClear = false;
       boards = models(() => map.triggerRepaint());
+      const sync = () => {
+        const { rows, now } = feed.get();
+        boards.update(faces(rows, now));
+      };
+      unsubscribe = feed.subscribe(sync);
+      sync();
     },
     render(_, args) {
       const pos = localPosition(driver);
@@ -43,6 +51,7 @@ export function billboardLayer(driver: {
       renderer.render(boards.scene, camera);
     },
     onRemove() {
+      unsubscribe();
       boards.dispose();
       renderer.dispose();
     },
