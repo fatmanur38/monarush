@@ -113,6 +113,69 @@ contract RaceRoomTest {
         room.getPlayerEnergy(0, players[1]);
     }
 
+    // Model inclusion timestamps (approval + RPC + block delay), not measured wallet latencies.
+    function timedRound(uint256 n, uint256 commitStep, uint256 revealStep, uint256 expected) internal {
+        room = new RaceRoom();
+        address[] memory seats = new address[](n);
+        for (uint256 i; i < n; i++) {
+            seats[i] = players[i];
+        }
+        vm.prank(seats[0]);
+        room.createRound(seats);
+        RaceRoom.Round memory r = room.getRound(0);
+        uint256 created = r.commitDeadline - 20;
+        require(r.revealDeadline == created + 30);
+        // Three seconds for the room lock, then sequential approvals.
+        for (uint256 i; i < n; i++) {
+            uint256 at = created + 3 + (i + 1) * commitStep;
+            vm.warp(at);
+            if (at >= r.commitDeadline) vm.expectRevert();
+            lock(i);
+        }
+        for (uint256 i; i < n; i++) {
+            uint256 at = r.commitDeadline + (i + 1) * revealStep;
+            vm.warp(at);
+            if (at >= r.revealDeadline || created + 3 + (i + 1) * commitStep >= r.commitDeadline) {
+                vm.expectRevert();
+            }
+            show(i);
+        }
+        if (n * revealStep < 10) vm.warp(r.revealDeadline);
+        room.resolve(0);
+        RaceRoom.Round memory result = room.getRound(0);
+        uint256 revealed;
+        for (uint256 i; i < n; i++) {
+            if (result.revealedChoices[i].trapType != 0) revealed++;
+        }
+        require(revealed == expected);
+        require(result.status == (expected < 2 ? RaceRoom.Status.Cancelled : RaceRoom.Status.Resolved));
+        if (expected >= 2) {
+            for (uint256 i = expected; i < n; i++) {
+                require(result.resolvedLayout[i].slot == 0);
+            }
+        }
+    }
+
+    function testTwoAtLastValidSecond() public {
+        timedRound(2, 8, 4, 2);
+    }
+
+    function testTwoSerialRevealAtDeadlineCancels() public {
+        timedRound(2, 5, 5, 1);
+    }
+
+    function testFourFastApprovals() public {
+        timedRound(4, 4, 2, 4);
+    }
+
+    function testFourSerialCommitMissesFourth() public {
+        timedRound(4, 5, 2, 3);
+    }
+
+    function testFourSerialRevealsLoseTwoSeats() public {
+        timedRound(4, 4, 4, 2);
+    }
+
     function testCollisionRotation() public view {
         E.Choice[] memory c = new E.Choice[](3);
         for (uint256 i; i < 3; i++) {
