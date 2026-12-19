@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cost, strategyOf, catalog } from '../server/strategy.mjs'
+import { Race } from '../server/race.mjs'
+import { trackHash } from '../server/chaos.mjs'
+import { seal, validGrid } from '../src/race/round.ts'
+import { trackId, pose, point } from '../src/race/track.ts'
+import { verifyRound } from '../server/chain.mjs'
+import { commitmentV2 } from '../contracts/adapter.mjs'
+
 const plan = { trapType: 1, primarySlot: 5, fallbackSlot: 10 }
 const full = {
   engine: 1,
@@ -35,13 +42,6 @@ test('MKR exact budget, mandatory trap and limits', () => {
   assert.throws(() => strategyOf({ ...plan, trapType: 2, strategy: full }))
   assert.throws(() => strategyOf({ ...plan, strategy: null }))
 })
-
-import { Race } from '../server/race.mjs'
-import { trackHash } from '../server/chaos.mjs'
-import { seal, validGrid } from '../src/race/round.ts'
-import { trackId, pose, point } from '../src/race/track.ts'
-import { verifyRound } from '../server/chain.mjs'
-import { commitmentV2 } from '../contracts/adapter.mjs'
 
 function fixture() {
   let now = 1000
@@ -213,4 +213,53 @@ test('movement allowance derives from verified upgrades and server boost time', 
     race.pose('a', { ...sample, speed: 0, ...pose(point(100)) }),
     false,
   )
+})
+
+test('Testnet mode accepts only finalized strategy data from its V2 adapter', async () => {
+  const { race, send, step, events } = fixture()
+  const ids = ['a', 'b']
+  const layout = [
+    { slot: 5, energy: 90 },
+    { slot: 10, energy: 90 },
+  ]
+  const txHash = '0x' + 'aa'.repeat(32)
+  const result = {
+    trackHash,
+    participants: ids,
+    status: 1,
+    rulesVersion: 2,
+    commitDeadline: 21n,
+    revealDeadline: 31n,
+  }
+  race.loadChain = async () => ({
+    rulesVersion: 2,
+    authenticate: async (_, wallet) => wallet,
+    receipt: async () => ({ roundId: 0n, status: 2, layout }),
+    read: async () => result,
+  })
+  for (const id of ids) {
+    await send(id, 'wallet', { wallet: id })
+    send(id, 'ready', { ready: true, trackId })
+  }
+  await send('a', 'lock', { txHash })
+  step(20000)
+  send('a', 'reveal', { ...plan, strategy: full })
+  assert.equal(race.seats.get('a').strategy, undefined)
+  step(10000)
+  Object.assign(result, {
+    status: 2,
+    resolvedLayout: layout,
+    strategies: [full, strategyOf(plan)],
+    revealedChoices: [plan, plan],
+    spent: [199, 25],
+  })
+  await send('a', 'resolved', { txHash })
+  assert.equal(events.at(-1).reason, 'invalid')
+  assert.equal(race.layout, null)
+  result.spent[0] = 200
+  await send('a', 'resolved', { txHash })
+  assert.equal(events.at(-1).mode, 'testnet')
+  assert.deepEqual(race.layout.mkrBalances, { a: 0, b: 175 })
+  assert.equal(race.seats.get('a').stock.bombs, 1)
+  assert.equal(race.seats.get('b').stock.bombs, 0)
 })

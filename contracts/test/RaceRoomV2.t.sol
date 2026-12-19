@@ -103,9 +103,47 @@ contract RaceRoomV2Test {
         check(id, 0, 0);
     }
 
+    function testRoundBindingAndDuplicateSeats() public {
+        address[] memory duplicate = new address[](2);
+        duplicate[0] = player(0);
+        duplicate[1] = player(0);
+        vm.expectRevert();
+        vm.prank(player(0));
+        room.createRound(duplicate);
+        uint256 first = create(2);
+        uint256 second = create(2);
+        lock(first, 0, plan());
+        bytes32 digest = room.getRound(first).commitments[0];
+        vm.prank(player(0));
+        room.commit(second, digest);
+        vm.warp(room.getRound(second).commitDeadline);
+        vm.expectRevert();
+        vm.prank(player(0));
+        room.reveal(second, plan(), salt);
+        check(second, 0, 0);
+    }
+
+    function testMissingSeatRetainsOrderButGetsNoTrap() public {
+        uint256 id = create(4);
+        lock(id, 1, plan());
+        lock(id, 3, plan());
+        vm.warp(room.getRound(id).commitDeadline);
+        vm.prank(player(3));
+        room.reveal(id, plan(), salt);
+        vm.prank(player(1));
+        room.reveal(id, plan(), salt);
+        vm.warp(room.getRound(id).revealDeadline);
+        room.resolve(id);
+        E.Result[] memory layout = room.getLayout(id);
+        require(layout[0].slot == 0 && layout[1].slot == 5 && layout[2].slot == 0 && layout[3].slot == 10);
+        check(id, 0, 0);
+        check(id, 1, 200);
+    }
+
     function testInvalidReveals() public {
         for (uint256 i; i < 13; i++) {
-            S memory s = plan();
+            // Test each cap independently, even when a forbidden quantity fits the budget.
+            S memory s = i == 0 ? plan() : S(0, 0, 0, 0, 0, 0, 0, 1, 5, 10);
             if (i == 0) s.tires = 1;
             if (i == 1) s.engine = 3;
             if (i == 2) s.turbo = 3;
