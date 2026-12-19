@@ -33,7 +33,7 @@ const importedNames = Object.fromEntries(
     m.modelKey,
     {
       name: m.name,
-      plate: m.detail,
+      plate: 'plate' in m ? m.plate : m.detail,
     },
   ]),
 ) as Record<Model['modelKey'], { name: string; plate: string }>;

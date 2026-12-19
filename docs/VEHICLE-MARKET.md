@@ -11,6 +11,7 @@
 | 4 | clio | Renault Clio RS Line | Ücretsiz |
 | 5 | carry | Suzuki Carry Minivan | Ücretsiz |
 | 6 | isuzu | 2006 Isuzu Elf | Ücretsiz, yerel model |
+| 7 | beetle | 1968 Volkswagen Beetle · 34 FE 397 | Ücretsiz |
 
 `src/market/vehicles/catalog.ts` istemci ve sunucu tarafından paylaşılır. Yeni bir araç için önce gerçek modeli ve kontrat fiyatını ekleyin, ardından kataloğu ve socket izin listesini güncelleyin. Mevcut yükleyici yerel GLB yoksa prosedürel Linea gösterir. Satın alma sürüş fiziğini değiştirmez. Sahiplik bu kontrat adresindeki kalıcı, devredilemeyen kayıttır. Yeni bir kontrata kendiliğinden taşınmaz.
 
@@ -36,6 +37,7 @@ GLB dosyalarındaki üretici ve lisans bilgileri temel alındı. Garaj kaynak ba
 - ARDmation — [Renault Broadway](https://sketchfab.com/3d-models/renault-broadway-6cb18fbc481742328e71a59ed5303e62), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Çift araç sahnesinden bir araç ayrıldı.
 - ProPolyModels — [Suzuki Carry Minivan](https://sketchfab.com/3d-models/suzuki-carry-minivan-5c0007c0c6ed4d298b8c80646efa09d2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Gövdeden kopuk parçalar çıkarıldı.
 - ActsOfDoge — [2006 Isuzu Elf](https://sketchfab.com/3d-models/2006-isuzu-elf-a2e86b9db3ff4636a4164de55c4f430e), Sketchfab Standard. İskelet kaldırıldı. Dağıtım izni doğrulanmadığı için `src/market/vehicles/models/isuzu.local.glb` Git dışında tutulur. Yerel dosya mevcutsa **dist içine dahil edilir**. Bu derlemeyi paylaşmadan önce izinleri kontrol edin. Dosya yoksa kart gizlenir, uzaktaki araç Rio olarak çizilir.
+- Ddiaz Design — [1968 Volkswagen Beetle](https://sketchfab.com/3d-models/1968-volkswagen-beetle-969a477451ee40bb8e715ec0907d187e), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Sıkıştırılmış model aynı lisansla paylaşılır. Oyun ön ve arka tamponlara 34 FE 397 plakasını ekler. Modeli ticari kullanım veya ücretli araç planına almadan önce izin durumunu doğrulayın.
 
 ## Dağıtım
 

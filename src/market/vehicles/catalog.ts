@@ -69,6 +69,21 @@ export const models = [
     yaw: Math.PI / 2,
     color: '#dadada',
   },
+  {
+    modelKey: 'beetle',
+    vehicleId: 7,
+    access: 'free',
+    reference: 'Ücretsiz',
+    author: 'Ddiaz Design',
+    source:
+      'https://sketchfab.com/3d-models/1968-volkswagen-beetle-969a477451ee40bb8e715ec0907d187e',
+    name: 'Volkswagen Beetle',
+    detail: '1968',
+    plate: '34 FE 397',
+    length: 4.08,
+    yaw: Math.PI,
+    color: '#d73638',
+  },
 ] as const;
 export type Model = (typeof models)[number];
 export const catalog = [

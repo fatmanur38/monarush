@@ -1,6 +1,6 @@
 import { models, type Model } from './catalog';
 import * as THREE from 'three';
-import { contactShadow } from '../../lib/carFinish';
+import { contactShadow, plateMap } from '../../lib/carFinish';
 
 const urls = import.meta.glob<string>('./models/*.glb', {
   query: '?url',
@@ -35,6 +35,28 @@ export async function loadModel(model: Model) {
   const shadow = contactShadow();
   shadow.scale.set(model.length / 4.6, model.length / 4.5, 1);
   car.add(pose, shadow);
+  if (model.modelKey === 'beetle') {
+    const face = new THREE.MeshBasicMaterial({
+      map: plateMap(model.plate, 'MONARUSH'),
+    });
+    const rim = new THREE.MeshStandardMaterial({ color: 0x191919 });
+    // Front and rear chrome bumpers have different offsets from the centre.
+    for (const [y, z] of [
+      [2.049, 0.407],
+      [-1.996, 0.402],
+    ]) {
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.558, 0.024, 0.142),
+        rim,
+      );
+      frame.position.set(0, y, z);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.1375), face);
+      plate.rotation.set(Math.PI / 2, y > 0 ? Math.PI : 0, 0);
+      plate.position.y = Math.sign(y) * 0.0125;
+      frame.add(plate);
+      car.add(frame);
+    }
+  }
   return car;
 }
 export function disposeModel(root: THREE.Group) {

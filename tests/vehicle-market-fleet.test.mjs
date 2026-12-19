@@ -6,10 +6,11 @@ import { createVehicleOwnership } from '../server/vehicleOwnership.mjs';
 import { cleanState } from '../server/rooms.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 
-test('five distinct models unlock without wallet or chain reads', () => {
+test('six distinct models unlock without wallet or chain reads', () => {
   const garage = createGarage('');
   const access = createVehicleOwnership();
-  assert.equal(models.length, 5);
+  assert.equal(models.length, 6);
+  assert.equal(models.find((m) => m.modelKey === 'beetle')?.plate, '34 FE 397');
   assert.equal(new Set(catalog.map((v) => v.vehicleId)).size, catalog.length);
   assert.equal(new Set(catalog.map((v) => v.modelKey)).size, catalog.length);
   for (const { vehicleId, modelKey } of models) {

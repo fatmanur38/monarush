@@ -147,7 +147,7 @@ export default function Garage({
         <div className="vm-info">
           <span>GARAJ / 0{options.indexOf(item) + 1}</span>
           <h2 id="garage-title">{item.name}</h2>
-          {!('length' in item) ? (
+          {!('length' in item) || 'plate' in item ? (
             <div className="plate">
               <b>TR</b>
               {vehicles[item.modelKey].plate}
@@ -242,6 +242,14 @@ export default function Garage({
             ·{' '}
             {item.modelKey === 'isuzu' ? (
               'Standard'
+            ) : item.modelKey === 'beetle' ? (
+              <a
+                href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-NC-SA 4.0
+              </a>
             ) : (
               <a
                 href="https://creativecommons.org/licenses/by/4.0/"
