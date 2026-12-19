@@ -1,6 +1,6 @@
 import { power } from '../effects/power';
 import { Feed, sources, type Source } from '../effects/feed';
-import { hazard, skid } from '../effects/hazards';
+import { hazard, skid, explosion } from '../effects/hazards';
 import { pickup } from '../effects/pickups';
 import { Sparks, release } from '../effects/visuals';
 import type { Kit } from '../adapter';
@@ -113,7 +113,22 @@ export function course(kit: Kit): CustomLayerInterface {
     const mc = MercatorCoordinate.fromLngLat(source.driver);
     vehicle.set((mc.x - origin.x) / scale, (origin.y - mc.y) / scale, 0);
   }
-  function impact(kind: string, end: number) {
+  function impact(kind: string, end: number, actorId: string) {
+    if (kind === 'bomb' && source) {
+      // Area damage has no projectile. Bias debris away from the last known source.
+      locate();
+      const actor = source.room
+        ?.getSnapshot()
+        .peers.find((p) => p.id === actorId)?.state;
+      const x = actor
+        ? (source.driver.lng - actor.lng) *
+          Math.cos((actor.lat * Math.PI) / 180)
+        : 0;
+      const y = actor ? source.driver.lat - actor.lat : 0;
+      const magnitude = 2.4 / Math.max(0.00001, Math.hypot(x, y));
+      explosion(particles, vehicle.x, vehicle.y, x * magnitude, y * magnitude);
+      return;
+    }
     if (kind === 'absorbed') powers.absorb();
     if (kind === 'ice') iceUntil = end;
     const name =

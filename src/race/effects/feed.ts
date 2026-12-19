@@ -37,7 +37,7 @@ export class Feed {
   private off?: () => void;
   connect(
     source: Source,
-    hit: (kind: Hit, end: number) => void,
+    hit: (kind: Hit, end: number, actorId: string) => void,
     progress: (next: number) => void,
   ) {
     this.off = source.room?.listenRace((p) => {
@@ -52,7 +52,7 @@ export class Feed {
       } else {
         if (p.targetId !== id || p.endsAtMs + source.offset <= Date.now())
           return;
-        hit(p.effect, p.endsAtMs + source.offset);
+        hit(p.effect, p.endsAtMs + source.offset, p.actorId);
       }
       this.seen.add(p.eventId);
     });
