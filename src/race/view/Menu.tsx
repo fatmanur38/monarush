@@ -71,6 +71,7 @@ export function Menu({
     return (
       <NetworkRoom
         link={network}
+        retry={() => enter(!state.room)}
         scene={scene}
         exit={() => {
           network.close();

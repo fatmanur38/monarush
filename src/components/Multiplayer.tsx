@@ -31,7 +31,7 @@ export default function Multiplayer({client,onSelect,onOpenChange}:{client:RoomC
     {open && <section className="room-panel" aria-label="Birlikte sürüş" onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()}>
       <h3>Birlikte sürüş <span>2 oyuncu</span></h3>
       {connected||waiting?<>
-        <p role="status">{room.status==='reconnecting'?'Bağlantı kesildi, yeniden bağlanılıyor…':waiting?'Odaya bağlanılıyor…':room.peers.length?'Arkadaşın odada. İyi sürüşler!':'Arkadaşını davet et; aynı noktadan sürmeye başlayın.'}</p>
+        <p role="status">{room.notice || (room.status==='reconnecting'?'Bağlantı kesildi, yeniden bağlanılıyor…':waiting?'Odaya bağlanılıyor…':room.peers.length?'Arkadaşın odada. İyi sürüşler!':'Arkadaşını davet et; aynı noktadan sürmeye başlayın.')}</p>
         {room.room && <div className="room-code">Oda kodu <strong>{room.room}</strong></div>}
         {connected && <>
           <button className="room-primary" onClick={invite}>Davet bağlantısını kopyala</button>

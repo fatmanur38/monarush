@@ -27,10 +27,12 @@ export function NetworkRoom({
   link,
   scene,
   exit,
+  retry,
 }: {
   link: Network;
   scene: Scene;
   exit: () => void;
+  retry: () => void;
 }) {
   const state = useSyncExternalStore(link.subscribe, link.read);
   const room = useSyncExternalStore(
@@ -43,7 +45,12 @@ export function NetworkRoom({
       {room.status !== 'online' ? (
         <main className="cover">
           <section className="panel" role="status">
-            {room.error || 'Bağlanıyor…'}
+            {room.error || room.notice || 'Sunucuya bağlanılıyor…'}
+            {room.status === 'error' && !lobby && (
+              <button className="hot" onClick={retry}>
+                Tekrar dene
+              </button>
+            )}
           </section>
         </main>
       ) : results ? (
