@@ -8,15 +8,12 @@ import {
 } from '../adapter';
 import { gates, slots, lengthMeters } from '../track';
 
-const scale = Math.min(
-  300 / Math.abs(gates.at(-1)!.x - gates[0].x),
-  110 / Math.abs(gates.at(-1)!.y - gates[0].y),
-);
-const preview = gates.map((p) => [
-  20 + (p.x - gates[0].x) * scale,
-  130 - (p.y - gates[0].y) * scale,
-]);
-
+import { Icon } from '../ui/Graphics';
+const effects = {
+  1: ['mine', 'Yavaşlatır'],
+  2: ['ice', 'Kaydırır'],
+  3: ['barrier', 'Yolu daraltır'],
+} as const;
 export function Planner({
   link,
   peerName,
@@ -48,14 +45,14 @@ export function Planner({
     [locked, link, plan, start],
   );
   return (
-    <div className="rush cover">
-      <section>
+    <div className="cover solo">
+      <section className="panel setup">
         <small>
           {link.label} · {left} sn
         </small>
         <h2>Gizli sabotaj</h2>
-        <h3>Sivas Bulvarı / {lengthMeters} m</h3>
-        <fieldset className="panel" disabled={locked}>
+
+        <fieldset className="plan" disabled={locked}>
           <Choices plan={plan} setPlan={setPlan} />
           {link.peer && (
             <span>
@@ -64,7 +61,7 @@ export function Planner({
             </span>
           )}
           <button className="hot" onClick={() => lock(true)}>
-            {locked ? 'Kilitlendi' : 'Seçimleri kilitle'}
+            {locked ? 'Kilitlendi' : 'Seçimi kilitle'}
           </button>
         </fieldset>
       </section>
@@ -81,46 +78,71 @@ export function Choices({
 }) {
   return (
     <>
-      <svg viewBox="0 0 340 150" aria-label="Üstten pist görünümü">
-        <polyline
-          points={preview.map((p) => p.join(',')).join(' ')}
-          stroke="#7764ac"
-          strokeWidth="24"
-          fill="none"
-        />
-        {preview.map((p, i) => (
-          <g key={i} transform={`translate(${p[0]} ${p[1]})`}>
-            <circle
-              r="10"
-              fill={
-                Math.floor(plan.primarySlot / 3) === i
-                  ? '#ff762f'
-                  : Math.floor(plan.fallbackSlot / 3) === i
-                    ? '#8653fd'
-                    : '#16132b'
-              }
-            />
-            <text textAnchor="middle" y="4" fontSize="11" fill="white">
-              {!i ? 'S' : i === gates.length - 1 ? 'F' : i + 1}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <div className="pair">
+      <div className="pair traps">
         {(Object.keys(traps).map(Number) as TrapType[]).map((trapType) => (
           <button
+            type="button"
             key={trapType}
-            className={trapType === plan.trapType ? 'hot' : ''}
+            aria-pressed={trapType === plan.trapType}
             onClick={() => setPlan({ ...plan, trapType })}
           >
-            {traps[trapType].name} −{traps[trapType].cost}
+            <Icon name={effects[trapType][0]} size={30} />
+            {traps[trapType].name}
+            <b>
+              <Icon name="bolt" size={14} />
+              {traps[trapType].cost}
+            </b>
+            <span>{effects[trapType][1]}</span>
           </button>
+        ))}
+      </div>
+      <div className="planStats">
+        <small>Sivas Bulvarı · {lengthMeters} m</small>
+        <span>
+          Kabul edilirse <b>{100 - traps[plan.trapType].cost}</b> enerji kalır
+        </span>
+      </div>
+      <div
+        className="roadPlan"
+        role="img"
+        aria-label="Başlangıçtan finişe, üst şerit sol, alt şerit sağ"
+      >
+        {gates.map((_, i) => (
+          <div key={i}>
+            {i === 0 ? (
+              'Başlangıç'
+            ) : i === gates.length - 1 ? (
+              'Finiş'
+            ) : (
+              <>
+                <small>{i + 1}</small>
+                {slots
+                  .filter((slot) => slot.gateId === i + 1)
+                  .sort((a, b) => b.area - a.area)
+                  .map(({ slotId, label }) => {
+                    const mark =
+                      slotId === plan.primarySlot
+                        ? 'A'
+                        : slotId === plan.fallbackSlot
+                          ? 'Y'
+                          : '';
+                    return (
+                      <b key={slotId} title={label} data-mark={mark}>
+                        {mark}
+                      </b>
+                    );
+                  })}
+              </>
+            )}
+          </div>
         ))}
       </div>
       <div className="pair">
         {(['primarySlot', 'fallbackSlot'] as const).map((key) => (
           <label key={key}>
-            {key === 'primarySlot' ? 'Ana' : 'Yedek'} yuva
+            <span className="caps">
+              {key === 'primarySlot' ? 'A · Ana konum' : 'Y · Yedek konum'}
+            </span>
             <select
               value={plan[key]}
               onChange={(e) =>
@@ -144,7 +166,6 @@ export function Choices({
           </label>
         ))}
       </div>
-      <b>Enerji 100 → {100 - traps[plan.trapType].cost}</b>
     </>
   );
 }

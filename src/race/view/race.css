@@ -203,3 +203,37 @@
  .rush .setup h2{font-size:26px}
 }
 @media(max-width:860px){.rush .lobbyCover>section{grid-template-columns:1fr;max-width:580px}}
+.rush .solo>section{width:min(560px,100%)}
+.rush .traps button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:6px;padding:12px;color:var(--text)}
+.traps button>svg{color:#ff788c}
+.traps button:nth-child(2)>svg,.plan .pair label:first-child span{color:var(--cyan)}
+.traps button:last-child>svg,.traps b,.plan .pair label:last-child span,.planStats b{color:var(--energy)}
+.traps button>svg,.traps span{grid-column:1/-1}
+.traps b,.planStats{display:flex;align-items:center;justify-content:space-between}
+.traps span,.planStats{font-size:13px;font-weight:600;text-transform:none;color:var(--muted);letter-spacing:normal}
+.rush .traps button[aria-pressed=true]{background:#39296c;border-color:var(--violet);box-shadow:inset 0 -3px var(--violet);position:relative}
+.traps button[aria-pressed=true]:after{content:'';position:absolute;right:14px;top:15px;width:12px;height:6px;border:solid var(--cyan);border-width:0 0 3px 3px;transform:rotate(-45deg)}
+.roadPlan{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#ffffff12,#ffffff12),var(--surface);border-block:2px solid #857aab;position:relative;margin-top:18px;padding:4px 12px;font-size:12px}
+.roadPlan:before,.roadPlan:after{content:'';position:absolute;inset:33% 0 auto;border-top:1px dashed #ffffff42}
+.roadPlan:after{top:66%}
+.roadPlan>div{position:relative;display:grid;justify-items:center;align-items:center;grid-template-rows:repeat(3,26px);width:12%;z-index:1}
+.roadPlan>div:is(:first-child,:last-child){grid-template-rows:auto;text-transform:uppercase;font-style:italic;font-weight:900}
+.roadPlan>div:last-child{border-right:9px solid transparent;background:repeating-conic-gradient(white 0 25%,#100d20 0 50%) right center / 10px 10px repeat-y border-box;height:72px}
+.roadPlan small{position:absolute;top:-23px}
+.roadPlan b{display:grid;place-items:center;border-radius:50%;width:11px;height:11px;background:#867fa8}
+.roadPlan b:not([data-mark=""]){width:22px;height:22px;color:var(--bg);background:var(--cyan)}
+.roadPlan b[data-mark="Y"]{background:var(--energy)}
+@media(max-height:720px){
+ .rush .traps button{padding:8px;gap:3px}
+ .roadPlan>div{grid-template-rows:repeat(3,23px)}
+ .rush .plan select{padding:7px}
+ .rush .setup .hot{min-height:39px;padding-block:7px}
+}
+@media(max-width:500px){
+ .rush .traps button{font-size:11px;padding:5px;gap:4px}
+ .traps span,.planStats,.planStats small,.roadPlan{font-size:10px}
+ .rush .traps{gap:4px}
+ .roadPlan{padding-inline:18px}
+ .roadPlan>div:last-child{border:none;background:none}
+}
+.roadPlan>div:first-child{white-space:nowrap;width:auto}
