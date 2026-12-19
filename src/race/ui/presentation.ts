@@ -14,7 +14,6 @@ export function countdown(ms: number) {
   return ms < 0 ? Math.ceil(-ms / 1000) : ms < 900 ? 'GO!' : null;
 }
 
-
 export function standings(results: Result[], id: string, reason?: string) {
   const cancelled = reason === 'cancelled';
   const winner = cancelled

@@ -22,7 +22,6 @@ test('online and solo effects share feedback without turning pickups into hits',
   }
 });
 
-
 test('cancelled races have no winner even after a recorded finish', () => {
   const times = [
     { playerId: 'a', elapsedMs: 7500 },
