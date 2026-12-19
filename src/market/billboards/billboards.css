@@ -1,0 +1,239 @@
+.bbMarket {
+  --bb-cyan: #35e7ff;
+  --bb-purple: #836ef9;
+  --bb-yellow: #ffd447;
+  --bb-line: #41375f;
+  --bb-muted: #c6bfde;
+  background: linear-gradient(125deg, #271e4b, transparent 35%), #100d20;
+  color: #f9f6ff;
+  font:
+    600 15px/1.4 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--bb-line);
+  border-top: 4px solid var(--bb-purple);
+  padding: clamp(16px, 2.3vw, 34px);
+  width: min(980px, 95vw);
+  max-width: 95vw;
+  max-height: 95dvh;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bbMarket::backdrop {
+  background: #090617cf;
+}
+.bbMarket :is(h1, h2, p) {
+  margin: 0;
+}
+.bbMarket header,
+.bbMarket footer,
+.bbMarket h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+}
+.bbMarket header {
+  align-items: start;
+}
+.bbMarket small,
+.bbMarket h2 {
+  color: var(--bb-cyan);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.bbMarket h1 {
+  font-size: clamp(23px, 3.2vw, 43px);
+  line-height: 1.15;
+  font-style: italic;
+  letter-spacing: -0.045em;
+  font-weight: 1000;
+}
+.bbMarket em {
+  color: #ae9aff;
+}
+.bbMarket p {
+  color: var(--bb-muted);
+  font-size: 14px;
+  margin-top: 4px;
+}
+.bbMarket button {
+  border: 1px solid var(--bb-line);
+  color: inherit;
+  font: inherit;
+  background: #211b39;
+  cursor: pointer;
+  border-radius: 2px;
+  padding: 0;
+}
+.bbMarket button:disabled {
+  cursor: default;
+}
+.bbMarket button:hover:enabled {
+  border-color: #baabff;
+}
+.bbMarket button[aria-pressed='true'] {
+  border-color: var(--bb-cyan);
+  background: #32285b;
+}
+.bbMarket :focus-visible {
+  outline: 3px solid var(--bb-yellow);
+  outline-offset: 2px;
+}
+.bbMarket header button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: 24px;
+  line-height: 1;
+}
+.bbGrid {
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: 3%;
+  margin-block: 24px;
+}
+.bbGrid section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.bbMarket h2 span {
+  color: var(--bb-yellow);
+  letter-spacing: 0;
+}
+.bbMarket img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  display: block;
+}
+.bbMarket .bbZone {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  align-items: center;
+  padding: 10px;
+  gap: 14px;
+  text-align: left;
+}
+.bbZone strong {
+  font-size: 18px;
+  display: block;
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 900;
+}
+.bbZone b {
+  display: block;
+  font-size: 14px;
+}
+.bbZone span span {
+  font-size: 12px;
+  color: var(--bb-cyan);
+}
+.bbZone span .bbTaken {
+  color: var(--bb-yellow);
+}
+.bbMarket .bbNote {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.bbPreview {
+  border: 5px solid #504767;
+  box-shadow: 0 4px #090517;
+  align-self: center;
+  width: min(100%, 53vh);
+}
+.bbStrip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin-top: 4px;
+}
+.bbStrip button {
+  padding: 3px;
+  min-width: 0;
+}
+.bbMarket footer {
+  border-top: 1px solid var(--bb-line);
+  padding-top: 18px;
+}
+.bbMarket footer strong {
+  font-size: 19px;
+  font-weight: 900;
+  font-style: italic;
+}
+.bbMarket a {
+  font-size: 13px;
+  color: var(--bb-cyan);
+}
+.bbMarket .bbPay {
+  background: #7254ed;
+  min-height: 52px;
+  min-width: 240px;
+  padding: 12px 20px;
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 900;
+  border: 0;
+  box-shadow: inset 4px 0 var(--bb-cyan);
+}
+.bbMarket .bbPay:disabled {
+  opacity: 0.6;
+}
+.bbMarket .bbPay:enabled:hover {
+  background: var(--bb-purple);
+}
+@media (max-height: 760px) and (min-width: 801px) {
+  .bbMarket {
+    padding: 16px 24px;
+    width: min(900px, 95vw);
+  }
+  .bbGrid {
+    margin-block: 12px;
+  }
+  .bbGrid section {
+    gap: 7px;
+  }
+  .bbMarket h1 {
+    font-size: 30px;
+  }
+  .bbMarket .bbZone {
+    padding: 5px 9px;
+    grid-template-columns: 34% 1fr;
+  }
+  .bbMarket .bbNote {
+    font-size: 12px;
+  }
+  .bbMarket footer {
+    padding-top: 10px;
+  }
+  .bbPreview {
+    width: min(100%, 65vh);
+  }
+}
+@media (max-width: 800px) {
+  .bbGrid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .bbMarket .bbZone {
+    grid-template-columns: min(32%, 130px) 1fr;
+  }
+  .bbMarket footer {
+    display: grid;
+  }
+  .bbMarket .bbPay {
+    width: 100%;
+    min-width: 0;
+  }
+  .bbMarket h2 {
+    font-size: 11px;
+  }
+  .bbZone strong {
+    font-size: 15px;
+  }
+}
