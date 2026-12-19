@@ -1,3 +1,4 @@
+import { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import {
   MercatorCoordinate,
@@ -39,6 +40,7 @@ export class AvatarLayer implements CustomLayerInterface {
   private car!: ReturnType<typeof buildCar>;
   private wheels: THREE.Object3D[] = [];
   private brakeLight?: THREE.MeshStandardMaterial;
+  private exhaust = new Exhaust();
   private tracks = new TyreTracks();
   private controller: BikeController;
   private lastFrame = 0;
@@ -69,7 +71,7 @@ export class AvatarLayer implements CustomLayerInterface {
     carLighting(this.scene);
 
     this.installCar();
-    this.scene.add(this.tracks.mesh);
+    this.scene.add(this.tracks.mesh, this.exhaust.mesh);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: map.getCanvas(),
@@ -154,7 +156,17 @@ export class AvatarLayer implements CustomLayerInterface {
       .invert();
 
     const active = this.car.updateSignals(s, dt);
-    const hasPeers = this.remotes?.update(this.scene, mc, scale, dt);
+    if (this.car.vehicle === 'linea')
+      this.exhaust.emit(this.car, mc, scale, s.heading, s.speed, now);
+    const hasPeers = this.remotes?.update(
+      this.scene,
+      mc,
+      scale,
+      dt,
+      this.exhaust,
+      now,
+    );
+    this.exhaust.update(mc, scale, now);
     this.controller.nearbyHorn(this.remotes?.hornLevel ?? 0);
     this.renderer.resetState();
     // A tall facade between the chase camera and the car can hide the player.
@@ -165,7 +177,13 @@ export class AvatarLayer implements CustomLayerInterface {
       this.renderer.clearDepth();
     }
     this.renderer.render(this.scene, this.camera);
-    if (active || s.speed || this.tracks.mesh.visible || hasPeers)
+    if (
+      active ||
+      this.exhaust.mesh.visible ||
+      s.speed ||
+      this.tracks.mesh.visible ||
+      hasPeers
+    )
       this.map.triggerRepaint();
   }
 
@@ -175,6 +193,7 @@ export class AvatarLayer implements CustomLayerInterface {
     this.streets?.dispose();
     disposeCar(this.car);
     this.scene.environment?.dispose();
+    this.exhaust.dispose();
     this.tracks.mesh.geometry.dispose();
     this.tracks.mesh.material.dispose();
     this.wheels = [];

@@ -1,3 +1,4 @@
+import type { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { buildCar, disposeCar } from './car';
@@ -21,6 +22,8 @@ export class RemoteCars {
     origin: MercatorCoordinate,
     scale: number,
     dt: number,
+    exhaust: Exhaust,
+    now: number,
   ) {
     this.hornLevel = 0;
     const peers = this.client.getSnapshot().peers;
@@ -69,6 +72,8 @@ export class RemoteCars {
         y = -(coordinate.y - origin.y) / scale;
       const distance = Math.hypot(x, y);
       item.car.visible = distance < 2000;
+      if (vehicle === 'linea' && distance < 90)
+        exhaust.emit(item.car, coordinate, scale, s.heading, target.speed, now);
       if (target.horn)
         this.hornLevel = Math.max(this.hornLevel, 1 - distance / 65);
       item.car.position.set(x, y, 0);

@@ -4,6 +4,14 @@
 
 Geliştirme planı için [AGENTS.md](AGENTS.md) ve [beş saatlik görev dağılımını](docs/SPRINT.md) oku. Mevcut sürüş ve oda altyapısı OpenWorld üzerinden geliştirildi. Kaynak geçmişini, görsel atıfları ve lisans bilgilerini koru.
 
+## Garaj ve araç kontrolleri
+
+Ana menüde veya serbest sürüşte **Garaj** düğmesiyle Kia Rio Sedan ve **Taksi çıkması Linea** arasında geçiş yapabilirsin. Tarayıcı seçimini saklar. Linea hareket ederken egzozundan siyah duman çıkar.
+
+- H tuşunu basılı tutarak korna çal. L ile çift selektör yap, tekrarlamak için basılı tut.
+- Serbest sürüşte F de selektör yapar. Ekrandaki korna ve selektör düğmeleri dokunmayla çalışır.
+- Yarışta F ekipmanı kullanır. Yakındaki oyuncular kornanı duyabilir, farlarını ve seçtiğin aracı görebilir.
+
 ## Arkadaşlarla yarış
 
 İki ila dört oyuncu aynı Node sunucusunu açar. Aynı ağda `npm run dev -- --host 0.0.0.0` ile başlatıp bilgisayarın yerel IP adresini ve Vite portunu kullanabilirsin. İnternet üzerinden tek sunucu örneği, HTTPS ve `/multiplayer` için WebSocket yükseltme desteği gerekir. Üretimde `npm start` varsayılan olarak 3000 portunu kullanır.
