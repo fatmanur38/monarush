@@ -19,7 +19,7 @@ The ordinary join, welcome and state messages have no race envelope. Every race:
 
 | Example | Direction | Contract |
 | --- | --- | --- |
-| lobby | server → room | race:lobby carries phase, mode, trackId, trackHash, challenge, players, deadline and serverNowMs. wallet and chainRoundId appear when known. Keep names from welcome/joined. First connected seat is host. |
+| lobby | server → room | race:lobby carries phase, mode, trackId, trackHash, challenge, players, deadline and serverNowMs. Testnet includes the public contract address in contract. wallet, createdHash and chainRoundId appear when known. Verify createdHash against the Created receipt and the configured address. Keep names from welcome/joined. First connected seat is host. |
 | wallet | client → server | Testnet only. race:wallet sends the address and personal_sign signature over UTF-8 `MONARUSH <challenge> <welcome.id>` with single spaces. Wait for the wallet to appear in the seat list. |
 | ready | client → server | race:ready sets ready=true or false for the matching trackId. |
 | lockLocal, lockTestnet | host → server | race:lock requires 2–4 ready players. Testnet also requires all wallets and the createRound transaction hash. |

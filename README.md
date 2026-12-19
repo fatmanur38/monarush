@@ -2,7 +2,18 @@
 
 **Every Street Is a Racetrack.** Kayseri sokaklarında arkadaşlarınla yarış. Gizli tuzakların ortak pisti nasıl değiştireceğini keşfet.
 
-Geliştirme planı için [AGENTS.md](AGENTS.md) ve [beş saatlik görev dağılımını](docs/SPRINT.md) oku. Yarış ve Monad entegrasyonu planlanan özelliklerdir. Mevcut sürüş ve oda altyapısı OpenWorld üzerinden geliştirildi. Kaynak geçmişini, görsel atıfları ve lisans bilgilerini koru.
+Geliştirme planı için [AGENTS.md](AGENTS.md) ve [beş saatlik görev dağılımını](docs/SPRINT.md) oku. Mevcut sürüş ve oda altyapısı OpenWorld üzerinden geliştirildi. Kaynak geçmişini, görsel atıfları ve lisans bilgilerini koru.
+
+## Arkadaşlarla yarış
+
+İki ila dört oyuncu aynı Node sunucusunu açar. Aynı ağda `npm run dev -- --host 0.0.0.0` ile başlatıp bilgisayarın yerel IP adresini ve Vite portunu kullanabilirsin. İnternet üzerinden tek sunucu örneği, HTTPS ve `/multiplayer` için WebSocket yükseltme desteği gerekir. Üretimde `npm start` varsayılan olarak 3000 portunu kullanır.
+
+1. Herkes adını ve aynı modu seçer. **YEREL SİMÜLASYON** sunucuda çalışır. Oda sahibi sekiz karakterli kodu paylaşır.
+2. Her oyuncu gizli tuzağını ve iki farklı yuvayı seçip hazır olur. Oda sahibi yarışı kilitler. Yerel modda commit ve reveal otomatik yürür.
+3. Geri sayımdan sonra W ile hızlan, F ile ekipmanı kullan, Shift ile 15 enerjiye nitro aç. Ağ yarışında R kapalıdır. Kapı kaçırırsan gerisine dönüp ileri yönde tekrar geç.
+4. Bitişte oda sahibi rövanş açabilir. Bağlantının kopması yarış sırasında DNF sayılır.
+
+**Monad Testnet** için [kontrat kurulumunu](contracts/README.md) izle. Doğrulanmış adresi derleme sırasında `VITE_MONAD_CONTRACT`, sunucuda `MONAD_CONTRACT` olarak ayarla. İsteğe bağlı `MONAD_RPC_URL` yalnızca sunucu içindir. Her oyuncu 10143 ağında test MON bakiyesi olan ayrı bir cüzdanla imza verir. Oda sahibi createRound işlemini onaylar. Oyuncular ayrı cihazlarda 20 saniyelik commit ve 10 saniyelik reveal pencerelerinde işlemlerini onaylar. Resolve işlemini bir katılımcı gönderir. Makbuz doğrulaması başarısız olursa aynı aşamada yeniden dene. Yerel Anvil testi gerçek Testnet dağıtımını doğrulamaz.
 
 ## Existing OpenWorld driving features
 
@@ -221,7 +232,8 @@ before deploying this local demo.
 ## Run it
 
 ```bash
-npm install
+npm ci
+npm --prefix contracts ci
 npm run dev      # dev server (Vite)
 npm test         # camera, driving and road tests (Node 22.13+)
 npm run build    # production bundle
@@ -285,6 +297,7 @@ Use Node 22.13+ (`nvm use` selects the version in `.nvmrc`).
 
 ```bash
 npm ci
+npm --prefix contracts ci
 npm run dev             # Vite also runs the room server
 npm test                # physics, camera, local map and multiplayer tests
 npm run build
