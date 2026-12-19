@@ -42,6 +42,8 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
         const name=typeof message.name==='string'?message.name.trim().slice(0,24):'';
         if(!name)return reject(ws,'Oyuncu adını yaz.');
         let code=typeof message.room==='string'?message.room.toUpperCase().trim():'';
+        if(message.mode!==undefined && !['local','testnet'].includes(message.mode))
+          return reject(ws,'Geçersiz yarış modu.');
         if(message.create){
           const state=cleanState(message.state);
           if(!state)return reject(ws,'Önce sürüşe başla.');
@@ -58,6 +60,9 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
         }else{
           if(!/^[A-F0-9]{8}$/.test(code) || !rooms.has(code))return reject(ws,'Oda bulunamadı veya süresi doldu. Yeni bir oda oluşturun.');
           room=rooms.get(code);
+          if(message.race===true && !room.race)return reject(ws,'Bu bir yarış odası değil.');
+          if(message.mode!==undefined && (!room.race || message.mode!==(room.race.loadChain?'testnet':'local')))
+            return reject(ws,'Yarış modu eşleşmiyor.');
         }
         const limit=room.race?4:2;
         if(room.players.size>=limit)return reject(ws,'Bu oda dolu ('+limit+'/'+limit+').');

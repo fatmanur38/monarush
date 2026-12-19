@@ -258,3 +258,37 @@ test('start tolerance never bypasses credit, spawn radius, gate width or order',
   assert.equal(a.nextGate, 3)
   assert.equal(events.filter(e => e.type === 'race:progress').length, 2)
 })
+
+test('testnet verification failure stays in testnet and never runs the local solver', async () => {
+  const events = []
+  const race = new Race(new Map([['A', {}], ['B', {}]]), e => events.push(e))
+  race.loadChain = async () => { throw Error('RPC unavailable') }
+  const message = { version: 1, roundId: 0, ready: true, trackId: track.trackId }
+  for (const id of ['A','B']) {
+    race.join(id)
+    race.handle(id, { ...message, eventId: 'ready', type: 'race:ready' })
+  }
+  await race.handle('A', { ...message, eventId: 'lock', type: 'race:lock', txHash: '0x'+'11'.repeat(32) })
+  assert.equal(events.at(-1).type, 'race:verificationFailed')
+  assert.equal(race.phase, 'lobby')
+  assert.ok(events.every(e => e.type !== 'race:layout' && e.mode !== 'local'))
+})
+
+test('explicit testnet joins cannot silently enter a local race', async (t) => {
+  const server = createServer()
+  const relay = attachRooms(server)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => { relay.close(); server.close() })
+  async function join(data) {
+    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/multiplayer')
+    await once(ws, 'open')
+    ws.send(JSON.stringify({ type: 'join', race: true, name: 'pilot', ...data }))
+    return JSON.parse((await once(ws, 'message'))[0])
+  }
+  const state = { ...pose(0), speed: 0, heading: 0, wheelAngle: 0 }
+  const local = await join({ create: true, mode: 'local', state })
+  assert.equal(local.type, 'welcome')
+  assert.equal((await join({ room: local.room, mode: 'testnet' })).type, 'error')
+  assert.equal((await join({ create: true, mode: 'testNet', state })).type, 'error')
+})
