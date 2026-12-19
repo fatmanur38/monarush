@@ -21,7 +21,7 @@ export function models(
   const panels = sites.map((site) => {
     const { width: w, position: p } = site;
     const h = (w * 9) / 16,
-      base = 3.45;
+      base = site.id === 1 ? 2.55 : 3.45;
     const group = new T.Group();
     group.position.set(p.x - gates[0].x, p.y - gates[0].y, 0);
     group.rotation.z = -p.heading - 0.47;

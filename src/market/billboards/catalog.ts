@@ -13,9 +13,9 @@ export const zones = [
   {
     id: 1,
     name: 'Start Zone',
-    fraction: 0.16,
-    offset: -14,
-    width: 9,
+    fraction: 0.08,
+    offset: -15,
+    width: 7.4,
     fallback: 1,
     price: 5n * 10n ** 15n,
   },
