@@ -1,8 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCar, disposeCar, vehicles, type Vehicle } from '../lib/car';
 import { carLighting } from '../lib/carFinish';
+
+import { configured, injected, market } from '../lib/vehicleOwnership';
+import { formatEther } from '../../contracts/vehicles/chain.mjs';
+import { catalog } from '../market/vehicles/catalog';
+import '../market/vehicles/garage.css';
 
 export default function Garage({
   onClose,
@@ -13,17 +18,28 @@ export default function Garage({
   vehicle: Vehicle;
   choose: (v: Vehicle) => void;
 }) {
+  const [preview, setPreview] = useState(vehicle);
+  const state = useSyncExternalStore(market.subscribe, market.snapshot);
+  const item = catalog.find((entry) => entry.modelKey === preview)!;
+  const owned = market.canUse(item.vehicleId);
+  const price = (entry: (typeof catalog)[number]) => {
+    const quote = state.quotes[entry.vehicleId];
+    return quote ? formatEther(quote.price) + ' test MON' : entry.reference;
+  };
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const container = ref.current!;
     const previous = document.activeElement as HTMLElement | null;
     close.current?.focus();
+    return () => previous?.focus();
+  }, []);
+  useEffect(() => {
+    const container = ref.current!;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#121922');
+    scene.background = new THREE.Color('#17132b');
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     camera.up.set(0, 0, 1);
-    camera.position.set(3.6, vehicle === 'linea' ? 5.1 : -4.8, 2.16);
+    camera.position.set(3.6, preview === 'linea' ? 5.1 : -4.8, 2.16);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -37,11 +53,11 @@ export default function Garage({
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.update();
     carLighting(scene);
-    const car = buildCar(vehicle);
+    const car = buildCar(preview);
     scene.add(car);
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(8, 64),
-      new THREE.MeshStandardMaterial({ color: 0x252e3a, roughness: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: 0x312b48, roughness: 0.8 }),
     );
     ground.position.z = -0.01;
     scene.add(ground);
@@ -73,12 +89,11 @@ export default function Garage({
       ground.material.dispose();
       renderer.dispose();
       renderer.domElement.remove();
-      previous?.focus();
     };
-  }, [vehicle]);
+  }, [preview]);
   return (
     <div
-      className="garage"
+      className="garage vehicle-market"
       lang="tr"
       role="dialog"
       aria-modal="true"
@@ -88,10 +103,12 @@ export default function Garage({
         if (e.key === 'Escape') onClose();
         if (e.key === 'Tab') {
           const buttons = Array.from(
-            e.currentTarget.querySelectorAll('button'),
+            e.currentTarget.querySelectorAll<HTMLElement>(
+              'button:enabled,a[href]',
+            ),
           );
           const next =
-            (buttons.indexOf(document.activeElement as HTMLButtonElement) +
+            (buttons.indexOf(document.activeElement as HTMLElement) +
               (e.shiftKey ? -1 : 1) +
               buttons.length) %
             buttons.length;
@@ -101,28 +118,108 @@ export default function Garage({
       }}
       onKeyUp={(e) => e.stopPropagation()}
     >
-      <div ref={ref} className="garage-canvas" />
-      <div className="garage-info">
-        <span>GARAJ / {vehicle === 'rio' ? '01' : '02'}</span>
-        <h2 id="garage-title">{vehicles[vehicle].name}</h2>
-        <div className="plate">
-          <b>TR</b>
-          {vehicles[vehicle].plate}
+      <div className="vm-stage">
+        <div ref={ref} className="garage-canvas" />
+        <div className="vm-info">
+          <span>GARAJ / 0{item.vehicleId + 1}</span>
+          <h2 id="garage-title">{item.name}</h2>
+          <div className="plate">
+            <b>TR</b>
+            {vehicles[preview].plate}
+          </div>
         </div>
-        <p>Döndürmek için sürükle, yaklaşmak için kaydır</p>
+        <p className="vm-hint">
+          Döndürmek için sürükle · Yaklaşmak için kaydır
+        </p>
       </div>
-      <div className="vehicle-picker">
-        {(['rio', 'linea'] as const).map((v) => (
+      <section className="vm-shop" aria-label="Araç mağazası">
+        <header>
+          ARAÇLAR <small>MONAD TESTNET</small>
+        </header>
+        <div className="vm-list">
+          {catalog.map((entry) => (
+            <button
+              key={entry.modelKey}
+              aria-pressed={preview === entry.modelKey}
+              onClick={() => setPreview(entry.modelKey)}
+            >
+              <span>
+                <i style={{ background: entry.color }} />
+                {entry.name}
+              </span>
+              <small>{vehicles[entry.modelKey].name}</small>
+              <strong>{price(entry)}</strong>
+              <small>
+                {entry.vehicleId === 0
+                  ? 'ÜCRETSİZ'
+                  : market.canUse(entry.vehicleId)
+                    ? 'SAHİPSİN'
+                    : 'KİLİTLİ'}
+                {vehicle === entry.modelKey ? ' · SEÇİLİ' : ''}
+              </small>
+            </button>
+          ))}
+        </div>
+        <div className="vm-wallet">
+          <b>
+            {state.account
+              ? state.account.slice(0, 6) + '…' + state.account.slice(-4)
+              : 'Cüzdan bağlı değil'}
+          </b>
+          {configured && (
+            <button
+              disabled={state.busy}
+              onClick={() => {
+                close.current?.focus();
+                void market.connect(injected());
+              }}
+            >
+              {state.account ? 'Yenile' : 'Cüzdan bağla'}
+            </button>
+          )}
+        </div>
+        <div role="status">
+          {state.message}{' '}
+          {state.hash && (
+            <a
+              target="_blank"
+              rel="noreferrer"
+              href={'https://testnet.monadscan.com/tx/' + state.hash}
+            >
+              İşlem {state.hash.slice(0, 10)}… ↗
+            </a>
+          )}
+        </div>
+        {owned ? (
           <button
-            key={v}
-            aria-pressed={vehicle === v}
-            onClick={() => choose(v)}
+            className="vm-action"
+            disabled={preview === vehicle}
+            onClick={() => {
+              if (market.select(item.vehicleId, () => choose('rio'))) {
+                close.current?.focus();
+                choose(preview);
+              }
+            }}
           >
-            <i style={{ background: v === 'rio' ? '#c5c9ce' : '#ffb514' }} />
-            {vehicles[v].name}
+            {preview === vehicle ? 'SEÇİLİ' : 'ARACI SEÇ'}
           </button>
-        ))}
-      </div>
+        ) : (
+          <button
+            className="vm-action"
+            disabled={state.busy || !configured || !state.account}
+            onClick={() => {
+              close.current?.focus();
+              void market.buy(item.vehicleId);
+            }}
+          >
+            {state.busy
+              ? 'BEKLENİYOR…'
+              : state.pending
+                ? 'İŞLEMİ KONTROL ET'
+                : 'MON İLE SATIN AL · ' + price(item)}
+          </button>
+        )}
+      </section>
       <button ref={close} className="back-btn garage-close" onClick={onClose}>
         Garajı kapat ✕
       </button>

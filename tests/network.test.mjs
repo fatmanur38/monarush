@@ -1,3 +1,5 @@
+import { planFor, presets, cost } from '../src/race/strategy/model.ts';
+import { cost as serverCost } from '../server/strategy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -49,9 +51,8 @@ test('two independent RoomClients race through all six gates and rematch', async
   const code = a.client.getSnapshot().room;
   b.client.join('b', code, 'local');
   await until(() => links.every((l) => l.count === 2));
-  links.forEach((l) =>
-    l.prepare(true, { trapType: 1, primarySlot: 5, fallbackSlot: 10 }),
-  );
+  a.prepare(true, planFor(presets.SPEEDSTER));
+  b.prepare(true, planFor(presets.SABOTEUR));
   await until(() => a.lobby.players.every((p) => p.ready));
   a.lock();
   await until(() =>
@@ -61,6 +62,9 @@ test('two independent RoomClients race through all six gates and rematch', async
   race.deadline = Date.now();
   await until(() => links.every((l) => l.read().layout));
   const grid = a.read().layout;
+  assert.equal(grid.strategies[a.id].engine,2);
+  assert.equal(grid.mkrBalances[a.id],0);
+  assert.equal(grid.strategies[b.id].bombs,2);
   assert.deepEqual(grid.placements, b.read().layout.placements);
   assert.deepEqual(grid.balances, b.read().layout.balances);
   assert.ok(Math.abs(grid.startsAtMs - b.read().layout.startsAtMs) < 100);
@@ -87,6 +91,8 @@ test('two independent RoomClients race through all six gates and rematch', async
       assert.equal(owners.length, 1);
       owners[0].kit.key('KeyF');
       await until(() => owners[0].kit.read(Date.now()).used === 1);
+      sessions[1].kit.key('Digit2');
+      await until(() => sessions[1].kit.read(Date.now()).stock.shields === 0);
       sessions[0].kit.key('ShiftLeft');
       await until(
         () =>
@@ -183,4 +189,11 @@ test('the adapter drops replayed, stale and non-target impacts and refuses a loc
   receive({ ...hit, eventId: 'late' });
   assert.equal(car.speed, 38);
   link.close();
+});
+
+test('all four garage presets agree with the server budget',()=>{
+  for (const preset of Object.values(presets)) {
+    assert.equal(serverCost(preset),cost(preset));
+    assert.ok(cost(preset)<=200);
+  }
 });

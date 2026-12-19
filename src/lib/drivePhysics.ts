@@ -28,6 +28,26 @@ export function stopped(heading = 0) {
 }
 export type Motion = ReturnType<typeof stopped>;
 
+type RaceTuning = {
+  maxSpeedMultiplier: number;
+  accelerationMultiplier: number;
+  gripMultiplier: number;
+};
+
+// Per controller, outside the pose copied to the network and reset at the grid.
+const raceTuning = new WeakMap<Motion, RaceTuning>();
+export function tuneForRace(s: Motion, tuning?: RaceTuning) {
+  if (tuning) raceTuning.set(s, tuning);
+  else raceTuning.delete(s);
+  return () => {
+    if (raceTuning.get(s) === tuning) raceTuning.delete(s);
+  };
+}
+
+export function topSpeed(s: Motion) {
+  return MAX_SPEED * (raceTuning.get(s)?.maxSpeedMultiplier ?? 1);
+}
+
 export function driftAngle(s: Motion) {
   return s.speed > 5 && Math.abs(s.slip) > 0.16 ? Math.round(Math.abs(s.slip) * 180 / Math.PI) : 0;
 }
@@ -35,6 +55,7 @@ export function driftAngle(s: Motion) {
 /** Integrate in small steps. The wheels point the body, tyre grip redirects momentum. */
 export function drive(s: Motion, input: DriveInput, dt: number) {
   const { throttle, brake, steer, handbrake } = input;
+  const tuning = raceTuning.get(s);
   const v = Math.abs(s.speed);
   s.steering = approach(s.steering, steer, steer === 0 ? 13 : steer * s.steering < 0 ? 12 : 7, dt);
   s.rearLock = approach(s.rearLock, handbrake && s.speed > 5 ? 1 : 0, handbrake ? 16 : 6, dt);
@@ -49,14 +70,14 @@ export function drive(s: Motion, input: DriveInput, dt: number) {
   } else if (handbrake && (!throttle || s.speed < 5)) {
     s.speed = slow(s.speed, 9 * dt);
   } else if (throttle) {
-    const power = 9.6 / (1 + v / 50);
+    const power = 9.6 * (tuning?.accelerationMultiplier ?? 1) / (1 + v / 50);
     s.speed += (handbrake ? power * 0.52 - 5 : power) * dt;
   } else if (brake && !s.reverseDelay) {
     s.speed -= 4.5 * dt;
   } else {
     s.speed = slow(s.speed, (1.65 + v * 0.035 + v * v * 0.0007) * dt);
   }
-  s.speed = slow(Math.max(-7, Math.min(MAX_SPEED, s.speed)), Math.abs(s.slip) * 0.22 * v * dt);
+  s.speed = slow(Math.max(-7, Math.min(topSpeed(s), s.speed)), Math.abs(s.slip) * 0.22 * v * dt);
 
   // Bicycle steering with progressively less lock as speed rises.
   const lock = Math.atan(0.67 / (1 + (v / 10) ** 2));
@@ -67,7 +88,7 @@ export function drive(s: Motion, input: DriveInput, dt: number) {
 
   // A locked rear axle loses lateral grip. On release the chassis also
   // straightens into the slide so a tap doesn't fling the car across the road.
-  const grip = 16 - 14.5 * s.rearLock;
+  const grip = (16 - 14.5 * s.rearLock) * (tuning?.gripMultiplier ?? 1);
   const freeSlip = s.slip + turn;
   s.slip = Math.max(-MAX_SLIP, Math.min(MAX_SLIP, freeSlip * Math.exp(-grip * dt)));
   const assist = 0.65 * (1 - s.rearLock) * (1 - Math.abs(s.steering));

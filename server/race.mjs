@@ -1,3 +1,4 @@
+import { budget, cost, strategyOf, localPayload } from './strategy.mjs'
 import { verifyRound } from './chain.mjs'
 import { randomUUID, randomInt } from 'node:crypto'
 import track from './track.json' with { type: 'json' }
@@ -64,6 +65,7 @@ export class Race {
     }))
     this.emit('lobby', {
       phase: this.phase,
+      rulesVersion: 2,
       mode: this.loadChain ? 'testnet' : 'local',
       challenge: this.challenge,
       contract: this.loadChain ? process.env.MONAD_CONTRACT : undefined,
@@ -137,9 +139,12 @@ export class Race {
     const seats = this.seats
     const current = () => this.seats === seats && seats.get(p.id) === p
     const fail = (reason) => {
-      if (current()) this.emit('verificationFailed', {
-        playerId: p.id, reason, txHash: hex(m.txHash) ? m.txHash : undefined,
-      })
+      if (current())
+        this.emit('verificationFailed', {
+          playerId: p.id,
+          reason,
+          txHash: hex(m.txHash) ? m.txHash : undefined,
+        })
     }
     if (p.busy) return fail('retry')
     p.busy = true
@@ -206,7 +211,10 @@ export class Race {
           const c = r.revealedChoices[i],
             { slot, energy } = r.resolvedLayout[i]
           if (!c.trapType) s.dnf = true
-          else s.choice = c
+          else {
+            s.choice = c
+            if (r.rulesVersion === 2) s.strategy = r.strategies[i]
+          }
           balances[s.id] = energy
           if (slot)
             placements.push({
@@ -242,7 +250,18 @@ export class Race {
     )
     this.layout =
       verified ?? solve(this.roundId, [...this.seats.keys()], choices)
-    for (const p of this.active()) p.energy = this.layout.balances[p.id]
+    const strategies = {},
+      mkrBalances = {}
+    for (const p of this.seats.values()) {
+      if (p.strategy) strategies[p.id] = p.strategy
+      mkrBalances[p.id] = p.strategy ? budget - cost(p.strategy) : 0
+    }
+    Object.assign(this.layout, { strategies, mkrBalances })
+    for (const p of this.active()) {
+      p.energy = this.layout.balances[p.id]
+      const { bombs = 0, nitros = 0, shields = 0 } = p.strategy ?? {}
+      p.stock = { bombs, nitros, shields }
+    }
     this.transition('resolving', 15000)
     this.emit('layout', { mode: 'local', txHash: null, ...this.layout })
   }
@@ -305,18 +324,27 @@ export class Race {
       hex(m.salt)
     ) {
       const { trapType, primarySlot, fallbackSlot, salt } = m
-      if (
-        hash([
-          this.roundId,
-          trackHash,
-          id,
-          trapType,
-          primarySlot,
-          fallbackSlot,
-          salt,
-        ]) !== p.digest
-      )
+      let strategy
+      try {
+        strategy = strategyOf(m)
+      } catch {
         return
+      }
+      // V1 local digests cannot grant any upgrades or equipment.
+      const payload =
+        m.strategy === undefined
+          ? [
+              this.roundId,
+              trackHash,
+              id,
+              trapType,
+              primarySlot,
+              fallbackSlot,
+              salt,
+            ]
+          : localPayload(this.roundId, trackHash, id, strategy, salt)
+      if (hash(payload) !== p.digest) return
+      p.strategy = strategy
       p.choice = { trapType, primarySlot, fallbackSlot }
       this.sync()
       if (this.active().every((s) => s.choice)) this.resolve()
@@ -330,6 +358,7 @@ export class Race {
       if (this.active().every((s) => s.ack)) {
         this.startsAtMs = now + 3000
         this.transition('countdown', 3000)
+        for (const seat of this.active()) this.inventory(seat)
         this.emit('start', { startsAtMs: this.startsAtMs, serverNowMs: now })
       }
     } else if (this.phase === 'racing' && p.pos && now - p.at < 500) {
@@ -341,6 +370,7 @@ export class Race {
       playerId: p.id,
       item: p.item ?? null,
       energy: p.energy,
+      stock: { ...p.stock },
       shield: !!p.shield,
       nitroAt: p.nitroAt ?? 0,
     })
@@ -351,6 +381,8 @@ export class Race {
       effect = 'absorbed'
       this.inventory(target)
     }
+    if (effect === 'nitro') target.boostUntil = this.now() + ms
+    else if (effect !== 'absorbed' && target.strategy?.armor) ms = (ms * 3) / 4
     this.emit('effect', {
       actorId,
       targetId: target.id,
@@ -380,13 +412,24 @@ export class Race {
         respawnsAtMs: this.respawn[i],
       })
     } else if (m.type === 'race:use') {
-      if (m.itemId === 'nitro' && p.energy >= 15 && !(p.nitroAt > now)) {
-        p.energy -= 15
+      if (m.itemId === 'nitro') {
+        if (p.nitroAt > now) return
+        if (p.stock.nitros > 0) p.stock.nitros--
+        else if (p.energy >= 15) p.energy -= 15
+        else return
         p.nitroAt = now + 5000
         this.effect(p.id, p, 'nitro', 2000)
-      } else if (p.item && m.itemId === p.item.itemId) {
-        const { kind } = p.item
-        p.item = null
+      } else {
+        let kind
+        if (m.itemId === 'loadout:bomb' || m.itemId === 'loadout:shield') {
+          kind = m.itemId === 'loadout:bomb' ? 'bomb' : 'shield'
+          const key = kind === 'bomb' ? 'bombs' : 'shields'
+          if (p.stock[key] <= 0 || (kind === 'shield' && p.shield)) return
+          p.stock[key]--
+        } else if (p.item && m.itemId === p.item.itemId) {
+          kind = p.item.kind
+          p.item = null
+        } else return
         if (kind === 'shield') p.shield = true
         if (kind === 'boost') this.effect(p.id, p, 'nitro', 2000)
         if (kind === 'bomb')
@@ -394,7 +437,7 @@ export class Race {
             if (t !== p && t.pos && distance(t.pos, p.pos) <= 20)
               this.effect(p.id, t, 'bomb', 1500)
           }
-      } else return
+      }
     } else return
     this.inventory(p)
   }
@@ -405,11 +448,19 @@ export class Race {
     if (!p || p.dnf || p.done) return false
     const now = this.now(),
       pos = project(state)
+    // Match drivePhysics. Turbo affects acceleration, not maximum speed.
+    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return false
+    const limit = (500 / 3.6) * (1 + 0.08 * (p.strategy?.engine ?? 0))
+    if (
+      state.speed !== undefined &&
+      (!Number.isFinite(state.speed) || Math.abs(state.speed) > limit)
+    )
+      return false
     const prev = p.pos ?? { x: 0, y: 0 }
     // Bounded distance credit absorbs packet jitter without a per-packet speed bonus.
     const credit = Math.min(
       45,
-      (p.credit ?? 5) + 0.15 * (now - (p.at ?? this.startsAtMs)),
+      (p.credit ?? 5) + (limit / 1000) * (now - (p.at ?? this.startsAtMs)),
     )
     const moved = distance(prev, pos)
     // The first sample is a spawn, not a segment crossing from a synthetic x=0.

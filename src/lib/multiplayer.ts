@@ -135,10 +135,34 @@ export class RoomClient {
     this.snapshot = { ...this.snapshot, ...patch };
     for (const l of this.listeners) l();
   }
+  private access?: {
+    account(): string | undefined;
+    sign(message: string, room: string, id: string): Promise<string>;
+  };
+  private waitingForVehicle = false;
+  constructor(access?: RoomClient['access']) { this.access = access; }
+  private authorizeCar() {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN || this.snapshot.status !== 'online') return;
+    this.waitingForVehicle = this.vehicle === 'linea';
+    if (!this.waitingForVehicle) {
+      socket.send(JSON.stringify({type:'vehicle:clear'}));
+      return;
+    }
+    const address = this.access?.account();
+    if (!address) return this.fallbackCar();
+    socket.send(JSON.stringify({type:'vehicle:request',address}));
+  }
+  private fallbackCar() {
+    this.selectVehicle('rio');
+    this.change({notice:'Araç doğrulanamadı. Ücretsiz araç seçildi.'});
+  }
   private vehicle:Vehicle = 'rio';
   getVehicle=()=>this.vehicle;
   selectVehicle=(vehicle:Vehicle)=>{
+    if (vehicle === this.vehicle) return;
     this.vehicle=vehicle;
+    this.authorizeCar();
     if(this.local)this.updateLocal(this.local);
     this.change({});
   };
@@ -254,6 +278,7 @@ export class RoomClient {
           peers: data.players.filter((p: Peer) => p.id !== data.id),
           error: '',
         });
+        if (this.vehicle === 'linea') this.authorizeCar();
         this.timer = setInterval(() => {
           if (
             this.local &&
@@ -262,6 +287,15 @@ export class RoomClient {
           )
             socket.send(JSON.stringify({ type: 'state', state: this.local }));
         }, 100);
+      } else if (data.type === 'vehicle:challenge' && this.waitingForVehicle && this.access) {
+        this.waitingForVehicle = false;
+        void this.access.sign(data.message, this.snapshot.room, this.snapshot.id)
+          .then(signature => {
+            if (socket === this.socket && this.vehicle === 'linea' && socket.readyState === WebSocket.OPEN)
+              socket.send(JSON.stringify({type:'vehicle:proof',signature}));
+          }).catch(() => { if (socket === this.socket) this.fallbackCar(); });
+      } else if (data.type === 'vehicle:result' && !data.ok) {
+        this.fallbackCar();
       } else if (data.type === 'state') {
         this.change({
           peers: this.snapshot.peers.map((p) =>

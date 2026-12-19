@@ -1,0 +1,182 @@
+.garage.vehicle-market {
+  display: grid;
+  grid-template-columns: 1fr clamp(340px, 32vw, 460px);
+  color: #fff;
+  background: #100d20;
+  text-align: left;
+}
+.vehicle-market .vm-stage {
+  position: relative;
+  min-width: 0;
+}
+.vehicle-market .vm-info,
+.vehicle-market .vm-hint {
+  position: absolute;
+  pointer-events: none;
+  left: 5%;
+}
+.vehicle-market .vm-info {
+  top: 5%;
+}
+.vm-info span,
+.vm-shop header {
+  letter-spacing: 0.16em;
+  font-weight: 900;
+  color: #a78bfa;
+}
+.vm-info h2 {
+  margin: 6px 0 18px;
+  font-size: clamp(28px, 4vw, 60px);
+  letter-spacing: -0.045em;
+  font-style: italic;
+}
+.vehicle-market .vm-hint {
+  bottom: 4%;
+  font-size: 13px;
+  color: #d4cfe7;
+}
+.vehicle-market .garage-close {
+  top: 16px;
+  right: 16px;
+}
+.vm-shop {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 16px;
+  padding: 80px 24px 28px;
+  overflow: auto;
+  background: linear-gradient(155deg, #211942, #100d20 68%);
+  border-left: 1px solid #a78bfa40;
+}
+.vm-shop header,
+.vm-wallet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vm-shop small,
+.vm-wallet {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: #35e7ff;
+}
+.vm-shop button {
+  font: inherit;
+  color: white;
+  cursor: pointer;
+  border: 1px solid #a78bfa55;
+  background: #211c39;
+  border-radius: 12px;
+  padding: 10px;
+}
+.vm-shop button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.vm-shop button:enabled:hover,
+.vm-shop button:focus-visible {
+  border-color: #35e7ff;
+}
+.vm-list {
+  display: grid;
+  gap: 10px;
+}
+.vm-list button {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 16px;
+}
+.vm-list button[aria-pressed='true'] {
+  border-color: #a78bfa;
+  background: #382c67;
+  box-shadow: inset 4px 0 #836ef9;
+}
+.vm-list span {
+  font-weight: 900;
+  font-size: 20px;
+}
+.vm-list i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.vm-list strong {
+  color: #ffd447;
+  font-size: 15px;
+}
+.vm-list small:first-of-type {
+  color: #d4cfe7;
+}
+.vm-shop [role='status'] {
+  color: #d4cfe7;
+  font-size: 13px;
+  line-height: 1.45;
+  min-height: 3em;
+}
+.vm-shop a {
+  color: #35e7ff;
+  white-space: nowrap;
+}
+.vm-shop .vm-action {
+  background: #836ef9;
+  font-weight: 900;
+  padding: 15px;
+  font-size: 14px;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .garage.vehicle-market {
+    grid-template-columns: 1fr;
+    grid-template-rows: 42% 58%;
+  }
+  .vm-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .vm-list button {
+    padding: 10px;
+  }
+  .vm-list span {
+    font-size: 16px;
+  }
+  .vm-shop {
+    padding: 14px;
+    gap: 10px;
+  }
+  .vm-info .plate {
+    display: none;
+  }
+  .vehicle-market .vm-hint {
+    bottom: 0;
+    font-size: 11px;
+  }
+}
+@media (max-height: 560px) {
+  .vehicle-market .garage-close {
+    left: 12px;
+    right: auto;
+    top: 10px;
+  }
+  .vehicle-market .vm-info {
+    top: 60px;
+  }
+  .vm-info .plate,
+  .vehicle-market .vm-hint {
+    display: none;
+  }
+  .vm-shop {
+    padding: 12px;
+    gap: 8px;
+  }
+  .vm-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .vm-list button {
+    padding: 10px;
+  }
+  .vm-list span {
+    font-size: 15px;
+  }
+}

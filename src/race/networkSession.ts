@@ -1,7 +1,9 @@
 import type { BikeState } from '../lib/BikeController';
-import { MAX_SPEED } from '../lib/drivePhysics.ts';
+import { stockFrom, itemForKey } from './strategy/stock.ts';
+import { modifiers, validStrategy } from './strategy/model.ts';
+import { topSpeed, tuneForRace } from '../lib/drivePhysics.ts';
 import { traps, type Layout, type Session } from './adapter.ts';
-import { boxes, slots, relative } from './track.ts';
+import { boxes, gates, slots, relative } from './track.ts';
 import type { Packet } from './protocol.ts';
 
 type Inventory = Extract<Packet, { type: 'race:inventory' }>;
@@ -14,6 +16,13 @@ export function networkSession(
   send: (action: string, data: object) => void,
   listen: (fn: (p: Packet) => void) => () => void,
 ): Session {
+  const strategy = layout.strategies?.[id];
+  const confirmed = validStrategy(strategy) ? strategy : undefined;
+  let stock = stockFrom(confirmed);
+  const clearTuning = tuneForRace(
+    s,
+    confirmed ? modifiers(confirmed) : undefined,
+  );
   const available = boxes.map(() => 0);
   const progress = new Map<
     string,
@@ -37,11 +46,23 @@ export function networkSession(
     until = 0,
     last = 0,
     retry = 0;
-  const off = listen((p) => {
-    if (p.type === 'race:progress') progress.set(p.playerId, p);
+  const unsubscribe = listen((p) => {
+    if (p.type === 'race:progress') {
+      progress.set(p.playerId, p);
+      if (p.playerId === id && p.nextGate === gates.length + 1) clearTuning();
+    }
     if (p.type === 'race:box') available[p.boxId] = p.respawnsAtMs + offset;
     if (p.type === 'race:inventory' && p.playerId === id) {
       if (inventory?.item && !p.item) used++;
+      // Older packets carry only box and energy changes. Never debit on keydown.
+      const next = stockFrom('stock' in p ? p.stock : undefined);
+      if (next) {
+        if (stock) {
+          for (const key of ['bombs', 'shields', 'nitros'] as const)
+            used += Math.max(0, stock[key] - next[key]);
+        }
+        stock = next;
+      }
       inventory = p;
     }
     if (
@@ -59,6 +80,10 @@ export function networkSession(
       slow = until;
     }
   });
+  const off = () => {
+    clearTuning();
+    unsubscribe();
+  };
   const kit: Session['kit'] = {
     off,
     available,
@@ -68,17 +93,13 @@ export function networkSession(
       kind: traps[t.trapType].name,
     })),
     key(code) {
-      const itemId = code.startsWith('Shift')
-        ? 'nitro'
-        : code === 'KeyF'
-          ? inventory?.item?.itemId
-          : null;
+      const itemId = itemForKey(code, stock, inventory?.item?.itemId);
       if (itemId) send('use', { itemId });
     },
     move(_, now) {
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      if (now < boost) s.speed = Math.min(MAX_SPEED, s.speed + 17 * dt);
+      if (now < boost) s.speed = Math.min(topSpeed(s), s.speed + 17 * dt);
       if (now < ice) s.slip = 0.22;
       if (now < slow) s.speed *= Math.exp(-dt);
       if (inventory?.item || now < retry) return;
@@ -91,6 +112,7 @@ export function networkSession(
       });
     },
     read: (now) => ({
+      stock,
       item: inventory?.item ? names[inventory.item.kind] : '',
       energy: inventory?.energy ?? layout.balances[id],
       shield: !!inventory?.shield,
@@ -120,7 +142,7 @@ export function networkSession(
       });
       return {
         next,
-        finish: next === 6 ? me!.elapsedMs : 0,
+        finish: next === gates.length ? me!.elapsedMs : 0,
         other: 0,
         rank: order.indexOf(id) + 1,
       };

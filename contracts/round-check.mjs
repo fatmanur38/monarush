@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { getAddress } from 'viem'
 import assert from 'node:assert/strict'
-import { adapter, commitment } from './adapter.mjs'
+import { budget, cost, strategyOf } from '../server/strategy.mjs'
+import { adapter, commitment, commitmentV2, v2Abi } from './adapter.mjs'
 import { verifyResolved } from './browser.mjs'
 import { verifyRound } from '../server/chain.mjs'
 import { solve, trackHash, reachable } from '../server/chaos.mjs'
@@ -14,12 +15,13 @@ export async function runRound({
   address,
   local = false,
   serial = false,
+  rulesVersion = local ? 1 : 2,
   record = () => {},
 }) {
   const chainId = await client.getChainId()
   requireSafe(chainId === (local ? 31337 : 10143), 'Unexpected chain')
-  const api = adapter(address, rpc, local)
-  const reader = adapter(address, local ? rpc : undefined, local)
+  const api = adapter(address, rpc, local, rulesVersion)
+  const reader = adapter(address, local ? rpc : undefined, local, rulesVersion)
   await Promise.all([api.check(), reader.check()])
   const players = wallets.map((w, i) => ({
     id: String(i),
@@ -27,7 +29,14 @@ export async function runRound({
   }))
   const seats = players.map((p) => p.wallet)
   assert.equal(new Set(seats).size, 2)
-  const report = { chainId, address, serial, transactions: [], verified: false }
+  const report = {
+    rulesVersion,
+    chainId,
+    address,
+    serial,
+    transactions: [],
+    verified: false,
+  }
   const start = Date.now()
   async function tx(i, name, args) {
     const row = { action: name, seat: i, status: 'pending' }
@@ -82,12 +91,40 @@ export async function runRound({
   report.commitDeadline = Number(round.commitDeadline)
   report.revealDeadline = Number(round.revealDeadline)
   assert.equal((await reader.receipt(created, 'Created')).roundId, id)
-  const choices = [
+  const traps = [
     { trapType: 1, primarySlot: 4, fallbackSlot: 10 },
     { trapType: 3, primarySlot: 4, fallbackSlot: 14 },
   ]
+  const v2 = rulesVersion === 2
+  const choices = v2
+    ? [
+        { ...strategyOf(traps[0]), engine: 1, turbo: 1, bombs: 1, nitros: 2 },
+        { ...strategyOf(traps[1]), armor: 1, tires: 1, shields: 2 },
+      ]
+    : traps
+  const readBudget = (player) =>
+    client.readContract({
+      address,
+      abi: v2Abi,
+      functionName: 'getBudget',
+      args: [id, player],
+    })
+  if (v2)
+    for (const player of seats)
+      assert.deepEqual((await readBudget(player)).slice(0, 3), [
+        budget,
+        0,
+        budget,
+      ])
   const locks = choices.map((c, i) =>
-    commitment(chainId, address, id, trackHash, seats[i], c),
+    (v2 ? commitmentV2 : commitment)(
+      chainId,
+      address,
+      id,
+      trackHash,
+      seats[i],
+      c,
+    ),
   )
   async function pair(name, args, deadline) {
     const run = async (i) => {
@@ -138,7 +175,9 @@ export async function runRound({
     (i) => [id, choices[i], locks[i].salt],
     round.revealDeadline,
   )
-  assert.deepEqual((await api.read(id)).revealedChoices, choices)
+  const revealed = await api.read(id)
+  assert.deepEqual(revealed.revealedChoices, traps)
+  if (v2) assert.deepEqual(revealed.strategies, choices)
   // Mirror the server's resolving phase, even when early resolution is possible.
   await waitUntil(round.revealDeadline)
   const resolved = await tx(0, 'resolve', [id])
@@ -160,8 +199,29 @@ export async function runRound({
   const browser = await reader.read(id)
   assert.deepEqual(browser.participants, seats)
   assert.equal(browser.trackHash, trackHash)
-  assert.equal(browser.rulesVersion, 1)
-  verifyResolved(event, browser, { chainRoundId: round.id, players }, ref)
+  assert.equal(browser.rulesVersion, rulesVersion)
+  if (v2) {
+    ref.strategies = {}
+    ref.mkrBalances = {}
+    for (const [i, key] of ids.entries()) {
+      const s = choices[i],
+        spent = cost(s)
+      assert.deepEqual(await readBudget(seats[i]), [
+        budget,
+        spent,
+        budget - spent,
+        s,
+      ])
+      ref.strategies[key] = s
+      ref.mkrBalances[key] = budget - spent
+    }
+  }
+  verifyResolved(
+    event,
+    browser,
+    { rulesVersion, chainRoundId: round.id, players },
+    ref,
+  )
   report.layout = ref
   report.totalMs = Date.now() - start
   report.totalGas = String(

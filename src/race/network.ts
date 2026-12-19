@@ -1,9 +1,18 @@
 import { walletError } from './walletError.ts';
 import type { RoomClient } from '../lib/multiplayer';
-import type { Adapter, Layout, Plan } from './adapter';
-import type { Grid, Lobby, Mode, Packet, Result } from './protocol';
+import type { Adapter, Layout } from './adapter';
+import type {
+  Grid,
+  Lobby,
+  Mode,
+  Packet,
+  Result,
+  StrategyPlan,
+  Economy,
+  Stock,
+} from './protocol';
 import { point, pose, trackId } from './track.ts';
-import { seal, trackHash, validGrid } from './round.ts';
+import { strategyOf, seal, trackHash, validGrid } from './round.ts';
 import { networkSession } from './networkSession.ts';
 
 type Wallet = Awaited<
@@ -14,6 +23,7 @@ const proofKey = (l: Lobby) =>
     ? JSON.stringify(l.players.map((p) => p.wallet))
     : l.phase;
 type Snapshot = {
+  stock?: Stock;
   busy?: boolean;
   flags?: Lobby['players'];
   transactions?: Record<string, string>;
@@ -21,7 +31,7 @@ type Snapshot = {
   pollError?: string;
   verifying?: boolean;
   lobby?: Lobby;
-  layout?: Layout;
+  layout?: Layout & Economy;
   results?: Result[];
   error?: string;
   reason?: string;
@@ -35,7 +45,7 @@ export class Network implements Adapter {
   private sealed?: ReturnType<typeof seal>;
   private grid?: Grid;
   private wallet?: Wallet;
-  private plan?: Plan;
+  private plan?: StrategyPlan;
   private pending?: Grid;
   private proofs = new Map<string, string>();
   private polling = false;
@@ -117,7 +127,15 @@ export class Network implements Adapter {
     this.reset();
     this.names.clear();
   };
-  prepare = (locked: boolean, plan: Plan) => {
+  prepare = (locked: boolean, plan: StrategyPlan) => {
+    if (locked && this.lobby?.phase === 'lobby') {
+      try {
+        plan = { ...plan, strategy: strategyOf(plan) };
+      } catch {
+        this.patch({ error: 'Strateji veya MKR bütçesi geçersiz.' });
+        return () => {};
+      }
+    }
     if (
       locked &&
       this.mode === 'testnet' &&
@@ -335,7 +353,11 @@ export class Network implements Adapter {
       });
     } else if (p.type === 'race:finish') {
       this.patch({ results: p.standings, reason: p.reason });
-    } else this.play?.(p);
+    } else {
+      if (p.type === 'race:inventory' && p.playerId === this.id && p.stock)
+        this.patch({ stock: p.stock });
+      this.play?.(p);
+    }
   }
   session: Adapter['session'] = (layout, state) =>
     networkSession(

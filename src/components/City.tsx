@@ -1,3 +1,4 @@
+import { billboardLayer } from '../lib/billboards/layer';
 import {vehicles,type Vehicle} from '../lib/car';
 import type { Scene } from '../race/view/Race';
 import { Menu } from '../race/view/Menu';
@@ -126,6 +127,7 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
       controller2.start();
       controller2.setPaused(blockedRef.current);
       map.addLayer(new AvatarLayer(controller2, district, room));
+      if (district && !map.getLayer('sivas-billboards')) map.addLayer(billboardLayer(controller2.state));
       onMapReady(map);
       setReady(map);
     });

@@ -1,3 +1,4 @@
+import { vehicleAccess } from './lib/vehicleAccess';
 import { vehicles, type Vehicle } from './lib/car';
 import { useEffect, useState } from 'react';
 import Globe from './components/Globe';
@@ -17,18 +18,10 @@ export default function App() {
   );
   const [garage, setGarage] = useState(false);
   const [map, setMap] = useState<Map | null>(null);
-  const [room] = useState(() => {
-    const client = new RoomClient();
-    if (localStorage.getItem('monarush.vehicle') === 'linea')
-      client.selectVehicle('linea');
-    return client;
-  });
-  const choose = (vehicle: Vehicle) => {
-    room.selectVehicle(vehicle);
-    localStorage.setItem('monarush.vehicle', vehicle);
-  };
+  const [room] = useState(() => new RoomClient(vehicleAccess));
   const [vehicle, setVehicle] = useState(room.getVehicle);
-
+  useEffect(() => room.subscribe(() => setVehicle(room.getVehicle())), [room]);
+  const choose = (vehicle: Vehicle) => room.selectVehicle(vehicle);
   const [roomMenu, setRoomMenu] = useState(false);
   useEffect(() => () => room.leave(), [room]);
 
@@ -71,10 +64,7 @@ export default function App() {
       {garage && (
         <Garage
           vehicle={vehicle}
-          choose={(v) => {
-            choose(v);
-            setVehicle(v);
-          }}
+          choose={choose}
           onClose={() => setGarage(false)}
         />
       )}

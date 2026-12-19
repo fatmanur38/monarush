@@ -1,3 +1,4 @@
+import { planFor } from '../strategy/model';
 import { standings } from '../ui/presentation';
 import { Icon } from '../ui/Graphics';
 import { useSyncExternalStore, useEffect, useState } from 'react';
@@ -137,7 +138,13 @@ export function NetworkRoom({
           retry={() => link.send('rematch')}
         />
       ) : (
-        <main className="cover lobbyCover">
+        <main
+          className={
+            lobby?.phase === 'lobby'
+              ? 'cover lobbyCover mkr-cover'
+              : 'cover lobbyCover'
+          }
+        >
           <section>
             {lobby ? (
               <LobbyView key={lobby.roundId} link={link} room={room.room} />
@@ -156,11 +163,7 @@ export function NetworkRoom({
 
 function LobbyView({ link, room }: { link: Network; room: string }) {
   const lobby = link.lobby!;
-  const [plan, setPlan] = useState<Plan>({
-    trapType: 1,
-    primarySlot: 5,
-    fallbackSlot: 10,
-  });
+  const [plan, setPlan] = useState<Plan>(() => planFor());
   const [clock, tick] = useState(() => ({
     phase: lobby.phase,
     now: Date.now(),
@@ -203,7 +206,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     (phase === 'commit' && !me?.committed) ||
     (phase === 'reveal' && me?.committed && !me?.revealed);
   const title = {
-    lobby: 'Gizli sabotaj',
+    lobby: 'Blind Garage',
     commit: 'Commit · Seçimini kilitle',
     reveal: 'Reveal · Seçimini açıkla',
     resolving: verifying ? 'Pist doğrulaması' : 'Resolve · Pisti belirle',
@@ -405,15 +408,22 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
         {lobby.phase === 'lobby' && (
           <>
             <fieldset className="plan" disabled={locked}>
-              <Choices plan={plan} setPlan={setPlan} />
-              <button
-                className="hot"
-                disabled={!me || (chain && !me.wallet)}
-                onClick={() => link.prepare(true, plan)}
-              >
-                <Icon name={locked ? 'check' : 'lock'} />
-                {locked ? 'Kilitlendi' : 'Seçimi kilitle'}
-              </button>
+              <Choices
+                name={link.names.get(link.id) || 'Yarışçı'}
+                locked={locked}
+                plan={plan}
+                setPlan={setPlan}
+              />
+              {(!link.host || !locked) && (
+                <button
+                  className="hot"
+                  disabled={!me || (chain && !me.wallet)}
+                  onClick={() => link.prepare(true, plan)}
+                >
+                  <Icon name={locked ? 'check' : 'lock'} />
+                  {locked ? 'Kilitlendi' : 'Seçimleri kilitle'}
+                </button>
+              )}
             </fieldset>
             {link.host && locked && (
               <button

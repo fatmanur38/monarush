@@ -1,11 +1,12 @@
+import { createVehicleOwnership } from './vehicleOwnership.mjs';
 import { testnet } from './chain.mjs';
 import { Race } from './race.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 
-export function cleanState(s) {
+export function cleanState(s, maxSpeed = 150) {
   if (!s || !['lng','lat','heading','speed','wheelAngle'].every(k => Number.isFinite(s[k]))) return null;
-  if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>150 || Math.abs(s.wheelAngle)>1.6) return null;
+  if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>maxSpeed || Math.abs(s.wheelAngle)>1.6) return null;
   return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking,
     ...(s.vehicle==="linea"?{vehicle:"linea"}:{}),
     ...(s.horn===true?{horn:true}:{}),...(s.flash===true?{flash:true,highBeam:s.highBeam===true}:{})};
@@ -36,7 +37,7 @@ function trusted(req, allowed) {
 }
 
 /** One process owns its rooms. No coordinates are written to disk. */
-export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } = {}) {
+export function attachRooms(server, { vehicles = createVehicleOwnership(), heartbeatMs = 15000, roomTtlMs = 60000 } = {}) {
   const allowed=originList(process.env.ALLOWED_ORIGINS);
   const rooms=new Map();
   const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
@@ -55,6 +56,13 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
   server.on('upgrade',upgrade);
   wss.on('connection',ws=>{
     let player,room,windowStart=Date.now(),messages=0;
+    function clearVehicle(){
+      vehicles.clear(ws);
+      if(player?.state.vehicle){
+        delete player.state.vehicle;
+        broadcast(room,{type:'state',id:player.id,state:player.state},player);
+      }
+    }
     ws.alive=true;
     ws.on('pong',()=>{ws.alive=true;});
     const joinTimeout=setTimeout(()=>ws.close(1008,'Join timeout'),5000);joinTimeout.unref();
@@ -72,6 +80,7 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
           return reject(ws,'Geçersiz yarış modu.');
         if(message.create){
           const state=cleanState(message.state);
+          if(state)delete state.vehicle;
           if(!state)return reject(ws,'Önce sürüşe başla.');
           if(rooms.size>=500)return reject(ws,'Sunucu dolu, biraz sonra tekrar dene.');
           do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
@@ -96,7 +105,7 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
         const host=room.players.values().next().value;
         const spawn={...(host?.state??room.spawn),speed:0,wheelAngle:0,braking:false};
         delete spawn.vehicle;
-        if(message.state?.vehicle==='linea')spawn.vehicle='linea';
+
         delete spawn.horn; delete spawn.flash; delete spawn.highBeam;
         // A short gap along the road keeps the two cars visible on arrival.
         if(host){
@@ -108,10 +117,21 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
         send(ws,{type:'welcome',room:code,id:player.id,spawn,players:[...room.players.values()].map(peer)});
         broadcast(room,{type:'joined',player:peer(player)},player);
         room.race?.join(player.id);
+      }else if(player && message.type==='vehicle:request'){
+        clearVehicle();
+        try {
+          send(ws,vehicles.challenge(ws,{room:room.code, playerId:player.id,
+            address:message.address, modelKey:'linea'}));
+        } catch {send(ws,{type:'vehicle:result',ok:false});}
+      }else if(player && message.type==='vehicle:proof'){
+        void vehicles.prove(ws,message.signature).then(ok=>send(ws,{type:'vehicle:result',ok}));
+      }else if(player && message.type==='vehicle:clear'){
+        clearVehicle();
       }else if(player && typeof message.type==='string' && message.type.startsWith('race:')){
         room.race?.handle(player.id,message);
       }else if(message.type==='state' && player){
-        const state=cleanState(message.state);if(!state)return;
+        const state=cleanState(message.state,room.race?.phase==='racing'?162:150);if(!state)return;
+        if(state.vehicle && !vehicles.canUse(ws,state.vehicle))delete state.vehicle;
         if(room.race && !room.race.pose(player.id,state))return;
         player.state=state;room.spawn=state;
         broadcast(room,{type:'state',id:player.id,state},player);
@@ -119,6 +139,7 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
     });
     ws.on('close',()=>{
       clearTimeout(joinTimeout);
+      vehicles.clear(ws);
       if(!player)return;
       room.players.delete(player.id);broadcast(room,{type:'left',id:player.id});
       room.race?.leave(player.id);

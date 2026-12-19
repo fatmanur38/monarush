@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576" viewBox="0 0 1024 576">
+ <defs>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#091734"/><stop offset="1" stop-color="#2842ac"/></linearGradient>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse" patternTransform="skewX(-18)"><path d="M0 0H48V48H0Z" stroke="#fff" fill="none"/></pattern>
+ </defs>
+ <path fill="url(#bg)" d="M0 0h1024v576H0z"/>
+ <path fill="url(#grid)" opacity=".1" d="M0 0h1024v576H0z"/>
+ <path fill="#35e7ff" opacity=".24" d="M0 0h210L0 346zm1024 576H814l210-346z"/>
+ <path fill="#35e7ff" d="M0 0h155l-19 28H0zm175 0h32l-19 28h-32zm849 576H869l19-28h136zm-175 0h-32l19-28h32z"/>
+ <g color="#35e7ff" fill="currentColor"><path d="M426 80h157v35H461v110h-35zM492 192l83-82 26 25-82 82h58v32H468V141h24z" transform="rotate(180 512 160)"/></g>
+ <g font-family="Arial, sans-serif" text-anchor="middle" font-weight="900">
+ <text x="512" y="410" transform="translate(72) skewX(-11)" font-size="164" textLength="920" lengthAdjust="spacingAndGlyphs" fill="white">YOUR BRAND <tspan fill="#35e7ff">HERE</tspan></text>
+ <text x="512" y="496" font-size="34" letter-spacing="6" fill="white">24H   /   MONAD TESTNET</text>
+ </g>
+</svg>

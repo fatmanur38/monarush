@@ -14,12 +14,12 @@ function wait(client,predicate){
     const timer=setTimeout(()=>{stop();reject(new Error('Client state timeout: '+JSON.stringify(client.getSnapshot())));},5000);
   });
 }
-async function fixture(t){
-  const server=createServer(),rooms=attachRooms(server);server.listen(0,'127.0.0.1');await once(server,'listening');
+async function fixture(t,vehicles,access){
+  const server=createServer(),rooms=attachRooms(server,{vehicles});server.listen(0,'127.0.0.1');await once(server,'listening');
   const previousWindow=globalThis.window,previousWebSocket=globalThis.WebSocket;
   globalThis.window={location:{href:`http://127.0.0.1:${server.address().port}/`}};
   globalThis.WebSocket=WebSocket;
-  const a=new RoomClient(),b=new RoomClient();a.updateLocal(state);b.updateLocal({...state,lng:20});
+  const a=new RoomClient(access),b=new RoomClient(access);a.updateLocal(state);b.updateLocal({...state,lng:20});
   t.after(async()=>{a.leave();b.leave();rooms.close();await new Promise(r=>server.close(r));globalThis.window=previousWindow;globalThis.WebSocket=previousWebSocket;});
   return {a,b,rooms};
 }
@@ -73,13 +73,18 @@ test('signals reach peers, clear on release and are never inherited at spawn', a
 });
 
 test('the selected car follows its driver through joining and live garage changes', async t=>{
-  const {a,b}=await fixture(t);
+  const verified=new WeakSet();
+  const {a,b}=await fixture(t,{
+    challenge:()=>({type:'vehicle:challenge',message:'challenge'}),
+    prove:async(ws,signature)=>{if(signature!=='signed')return false;verified.add(ws);return true;},
+    canUse:ws=>verified.has(ws),clear:ws=>verified.delete(ws),
+  },{account:()=> 'owner',sign:async message=>message==='challenge'?'signed':''});
   a.selectVehicle('linea');
   a.create('Linea');
   const host=await wait(a,s=>s.status==='online');
   b.join('Rio',host.room);
   const guest=await wait(b,s=>s.status==='online');
-  assert.equal(guest.peers[0].state.vehicle,'linea');
+  await wait(b,s=>s.peers[0].state.vehicle==='linea');
   assert.notEqual(guest.spawn.vehicle,'linea');
   assert.equal(b.getLocal().vehicle,'rio');
   b.selectVehicle('linea');
@@ -88,4 +93,15 @@ test('the selected car follows its driver through joining and live garage change
   await wait(b,s=>!s.peers[0].state.vehicle);
   b.leave();
   assert.equal(b.getVehicle(),'linea');
+});
+
+test('a paid car without wallet proof falls back to starter on join',async t=>{
+  const {a,b}=await fixture(t);
+  a.selectVehicle('linea');
+  a.create('Guest');
+  const host=await wait(a,s=>s.status==='online');
+  b.join('Peer',host.room);
+  const guest=await wait(b,s=>s.status==='online');
+  assert.equal(a.getVehicle(),'rio');
+  assert.notEqual(guest.peers[0].state.vehicle,'linea');
 });

@@ -1,19 +1,8 @@
 import { useState, useEffect } from 'react';
-import {
-  traps,
-  type Adapter,
-  type Layout,
-  type Plan,
-  type TrapType,
-} from '../adapter';
-import { gates, slots, lengthMeters } from '../track';
-
-import { Icon } from '../ui/Graphics';
-const effects = {
-  1: ['mine', 'Yavaşlatır'],
-  2: ['ice', 'Kaydırır'],
-  3: ['barrier', 'Yolu daraltır'],
-} as const;
+import type { Adapter, Layout, Plan } from '../adapter';
+import { gates, slots } from '../track';
+import { Store } from '../strategy/Store';
+import { planFor } from '../strategy/model';
 export function Planner({
   link,
   peerName,
@@ -23,11 +12,7 @@ export function Planner({
   peerName: string;
   start: (l: Layout) => void;
 }) {
-  const [plan, setPlan] = useState<Plan>({
-    trapType: 1,
-    primarySlot: 5,
-    fallbackSlot: 10,
-  });
+  const [plan, setPlan] = useState<Plan>(() => planFor());
   const [left, setLeft] = useState(20);
   const [locked, lock] = useState(false);
   const [other, setOther] = useState(false);
@@ -45,15 +30,20 @@ export function Planner({
     [locked, link, plan, start],
   );
   return (
-    <div className="cover solo">
+    <div className="cover solo mkr-cover">
       <section className="panel setup">
         <small>
           {link.label} · {left} sn
         </small>
-        <h2>Gizli sabotaj</h2>
+        <h2>Blind Garage</h2>
 
         <fieldset className="plan" disabled={locked}>
-          <Choices plan={plan} setPlan={setPlan} />
+          <Choices
+            name={link.id}
+            locked={locked}
+            plan={plan}
+            setPlan={setPlan}
+          />
           {link.peer && (
             <span>
               {peerName} · {other ? 'Hazır' : 'Bekleniyor'}
@@ -61,7 +51,7 @@ export function Planner({
             </span>
           )}
           <button className="hot" onClick={() => lock(true)}>
-            {locked ? 'Kilitlendi' : 'Seçimi kilitle'}
+            {locked ? 'Kilitlendi' : 'Seçimleri kilitle'}
           </button>
         </fieldset>
       </section>
@@ -70,38 +60,18 @@ export function Planner({
 }
 
 export function Choices({
+  name,
+  locked,
   plan,
   setPlan,
 }: {
+  name: string;
+  locked: boolean;
   plan: Plan;
   setPlan: (plan: Plan) => void;
 }) {
   return (
-    <>
-      <div className="pair traps">
-        {(Object.keys(traps).map(Number) as TrapType[]).map((trapType) => (
-          <button
-            type="button"
-            key={trapType}
-            aria-pressed={trapType === plan.trapType}
-            onClick={() => setPlan({ ...plan, trapType })}
-          >
-            <Icon name={effects[trapType][0]} size={30} />
-            {traps[trapType].name}
-            <b>
-              <Icon name="bolt" size={14} />
-              {traps[trapType].cost}
-            </b>
-            <span>{effects[trapType][1]}</span>
-          </button>
-        ))}
-      </div>
-      <div className="planStats">
-        <small>Sivas Bulvarı · {lengthMeters} m</small>
-        <span>
-          Kabul edilirse <b>{100 - traps[plan.trapType].cost}</b> enerji kalır
-        </span>
-      </div>
+    <Store name={name} locked={locked} plan={plan} setPlan={setPlan}>
       <div
         className="roadPlan"
         role="img"
@@ -146,7 +116,9 @@ export function Choices({
             <select
               value={plan[key]}
               onChange={(e) =>
-                setPlan({ ...plan, [key]: Number(e.target.value) })
+                setPlan(
+                  planFor({ ...plan.strategy!, [key]: Number(e.target.value) }),
+                )
               }
             >
               {slots.map(({ slotId, label }) => (
@@ -166,6 +138,6 @@ export function Choices({
           </label>
         ))}
       </div>
-    </>
+    </Store>
   );
 }

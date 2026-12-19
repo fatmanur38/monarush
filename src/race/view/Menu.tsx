@@ -1,3 +1,4 @@
+import { BillboardMarket } from '../../components/BillboardMarket';
 import { Icon, Wordmark } from '../ui/Graphics';
 import { Network } from '../network';
 import { NetworkRoom } from './NetworkRoom';
@@ -35,6 +36,7 @@ export function Menu({
   const [name, setName] = useState(sessionStorage.driver || '');
   const [code, setCode] = useState('');
 
+  const [ads, setAds] = useState(false);
   const [joining, setJoining] = useState(false);
   const [settings, setSettings] = useState(false);
   const [mode, setMode] = useState<'local' | 'testnet'>('local');
@@ -258,7 +260,12 @@ export function Menu({
           Garaj<span>{carName}</span>
           <Icon name="arrow" size={18} />
         </button>
+        <button className="garageLink" onClick={() => setAds(true)}>
+          Reklam ver<span>Şehir panoları</span>
+          <Icon name="arrow" size={18} />
+        </button>
       </section>
+      {ads && <BillboardMarket onClose={() => setAds(false)} />}
       <aside className="utilities">
         <button
           onClick={toggle}
