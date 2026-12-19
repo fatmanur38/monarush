@@ -36,6 +36,7 @@ test('products, budget and distinct sabotage slots are bounded', () => {
     { primarySlot: 10 },
     { trapType: 0 },
     { trapType: 4 },
+    { extra: 1 },
   ])
     assert.throws(() => planFor({ ...base, ...patch }));
   assert.deepEqual(

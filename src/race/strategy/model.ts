@@ -81,7 +81,13 @@ export function validStrategy(value: unknown): value is StrategyV1 {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const s = value as StrategyV1;
   return (
-    keys.every((k) => within(s[k], 0, products[k].max)) &&
+    Object.keys(s).length === keys.length + 3 &&
+    keys.every(
+      (k) => Object.hasOwn(s, k) && within(s[k], 0, products[k].max),
+    ) &&
+    Object.hasOwn(s, 'trapType') &&
+    Object.hasOwn(s, 'primarySlot') &&
+    Object.hasOwn(s, 'fallbackSlot') &&
     within(s.trapType, 1, 3) &&
     within(s.primarySlot, 3, 14) &&
     within(s.fallbackSlot, 3, 14) &&
@@ -91,11 +97,12 @@ export function validStrategy(value: unknown): value is StrategyV1 {
 }
 export function planFor(s: StrategyV1 = presets.BALANCED): Plan {
   if (!validStrategy(s)) throw Error('Geçersiz yarış stratejisi');
+  const trapType = s.trapType as TrapType;
   return {
-    trapType: s.trapType as TrapType,
+    trapType,
     primarySlot: s.primarySlot,
     fallbackSlot: s.fallbackSlot,
-    strategy: { ...s },
+    strategy: { ...s, trapType },
   };
 }
 export function modifiers(s: StrategyV1) {

@@ -99,9 +99,18 @@ export function Store({
             key={label}
             type="button"
             aria-pressed={Object.entries(preset).every(
-              ([k, v]) => s[k as keyof StrategyV1] === v,
+              ([k, v]) =>
+                k === 'primarySlot' ||
+                k === 'fallbackSlot' ||
+                s[k as keyof StrategyV1] === v,
             )}
-            onClick={() => apply(preset)}
+            onClick={() =>
+              apply({
+                ...preset,
+                primarySlot: s.primarySlot,
+                fallbackSlot: s.fallbackSlot,
+              })
+            }
           >
             {label}
           </button>

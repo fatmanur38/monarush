@@ -10,7 +10,7 @@ export const traps = {
 } as const;
 export type TrapType = keyof typeof traps;
 export type Plan = {
-  strategy?: StrategyV1;
+  strategy?: StrategyV1 & { trapType: TrapType };
   trapType: TrapType;
   primarySlot: number;
   fallbackSlot: number;
