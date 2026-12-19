@@ -1,3 +1,4 @@
+import { Menu } from '../race/view/Menu';
 import SquareTour from './SquareTour';
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
@@ -14,6 +15,8 @@ import type { RoomClient } from '../lib/multiplayer';
 import PeerMarkers from './PeerMarkers';
 
 interface Props {
+  menu: boolean;
+  setMenu: (value:boolean)=>void;
   dest: Destination;
   onBack: () => void;
   onSelect: (dest: Destination) => void;
@@ -22,7 +25,7 @@ interface Props {
   room: RoomClient;
 }
 
-export default function City({ dest, onBack, onSelect, paused, onMapReady, room }: Props) {
+export default function City({ menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
   const [speed, setSpeed] = useState(0);
@@ -34,7 +37,7 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady, room 
   const [tour, setTour] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
-  const blocked = paused || searchOpen || !!street || tour;
+  const blocked = menu || paused || searchOpen || !!street || tour;
   const blockedRef = useRef(blocked);
   const soundRef = useRef(soundOn);
 
@@ -100,10 +103,11 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady, room 
       );
       controller = controller2;
       controllerRef.current = controller2;
-      controller2.setPaused(blockedRef.current);
+
       controller2.setSoundEnabled(soundRef.current);
       if (import.meta.env.DEV) (window as unknown as { __bike?: unknown }).__bike = controller2;
       controller2.start();
+      controller2.setPaused(blockedRef.current);
       map.addLayer(new AvatarLayer(controller2, district, room));
       onMapReady(map);
       setReady(map);
@@ -135,6 +139,8 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady, room 
       <div ref={ref} className="map" />
       {ready && <PeerMarkers map={ready} client={room} />}
 
+      {menu ? <Menu room={room} ready={!!ready} free={()=>setMenu(false)} sound={soundOn} toggle={toggleSound}/> : <>
+      {!blocked && <button className="home" onClick={()=>setMenu(true)}>MONARUSH</button>}
       {!tour && (
         <div className="top-right">
           <button className="back-btn" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
@@ -233,6 +239,7 @@ export default function City({ dest, onBack, onSelect, paused, onMapReady, room 
           </div>
         </div>
       )}
+      </>}
     </div>
   );
 }
