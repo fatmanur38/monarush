@@ -49,6 +49,6 @@ node billboards/deploy.mjs
 node billboards/deploy.mjs --broadcast-billboard-testnet
 ```
 
-Yayın öncesi kontrol ve açık yayın ayrı adımlardır. Kesintide `contracts/.env.billboard-journal` kaydını koru. Hash varsa aynı komut bayraksız doğrulamayı sürdürür. Boş kayıtta önce hesap geçmişini incele. Doğrulanan açık bilgiler `contracts/deployments/billboards.json` içine yazılır. Bu dalın tesliminde adres ve hash boş bırakıldı.
+Yayın öncesi kontrol ve açık yayın ayrı adımlardır. Kesintide `contracts/.env.billboard-journal` kaydını koru. Hash varsa aynı komut bayraksız doğrulamayı sürdürür. Boş kayıtta önce hesap geçmişini incele. Doğrulanan açık bilgiler `contracts/deployments/billboards.json` içine yazılır. Doğrulanan dağıtım ve kiralama [lansman kaydında](MONAD-LAUNCH.md) yer alıyor.
 
 Yalnız doğrulanmış adresi tüm oyuncuların kullandığı frontend derlemesinde `VITE_BILLBOARD_MARKET_CONTRACT` olarak ayarla. Tarayıcı RPC adresi https://testnet-rpc.monad.xyz ve işlem bağlantıları [Monadscan Testnet](https://testnet.monadscan.com/) üzerindedir. Yarış kontratı ve MKR bakiyesi bağımsızdır.

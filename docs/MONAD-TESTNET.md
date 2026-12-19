@@ -1,6 +1,6 @@
 # MONARUSH · Monad Testnet doğrulaması
 
-**Durum** — RPC erişimi ve yerel provalar başarılı. İki ayrı, test MON bakiyeli hesap yapılandırılmadığı için gerçek deployment ve oyun işlemleri yapılmadı. [Deployment kaydı](../contracts/deployments/monad-testnet.json) içindeki null alanlar doğrulanmamış bilgileri gösterir. Adres, deployment bloğu, işlem hash'leri, explorer kaynak doğrulaması ve gerçek ağ süreleri henüz yok. Depo geçmişinde ve yerel yapılandırmada mevcut bir dağıtım kanıtı bulunamadı. Harici bir dağıtım varsa önce operatörden adres ve işlem hash'i alın.
+**Durum** — RaceRoomV2 dağıtıldı. 2 numaralı Testnet turu altı işlemle doğrulandı. Manifestte yalnızca `v2` kaydını kullanın.
 
 Güncel V2 ve pazar sonuçları için [lansman kaydına](MONAD-LAUNCH.md) bakın.
 
