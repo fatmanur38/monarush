@@ -125,3 +125,43 @@ test('power fades, respects the exhaust side and never ignites from speed alone'
   assert.equal(jet.visible, false);
   assert.equal(shield.visible, false);
 });
+test('only personal forward progress celebrates once, replay starts fresh', () => {
+  const feed = new Feed(),
+    events = [];
+  let emit;
+  const room = {
+    getSnapshot: () => ({ id: 'me' }),
+    listenRace: (f) => {
+      emit = f;
+      return () => {
+        emit = null;
+      };
+    },
+  };
+  const mount = () =>
+    feed.connect(
+      { room, round: 2 },
+      () => {},
+      (n) => events.push(n),
+    );
+  mount();
+  const finish = {
+    type: 'race:progress',
+    eventId: 'fin',
+    roundId: 2,
+    playerId: 'me',
+    nextGate: 7,
+  };
+  emit({ ...finish, playerId: 'other' });
+  emit(finish);
+  emit({ ...finish, eventId: 'again' });
+  emit({ ...finish, nextGate: 3, eventId: 'late' });
+  assert.deepEqual(events, [6]);
+  feed.close();
+  assert.equal(feed.next, 1);
+  assert.equal(emit, null);
+  mount();
+  emit(finish);
+  assert.deepEqual(events, [6, 6]);
+  feed.close();
+});

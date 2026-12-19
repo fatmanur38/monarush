@@ -1,3 +1,4 @@
+import { arches } from '../effects/arches';
 import { power } from '../effects/power';
 import { Feed, sources, type Source } from '../effects/feed';
 import { hazard, skid, explosion } from '../effects/hazards';
@@ -6,83 +7,13 @@ import { Sparks, release } from '../effects/visuals';
 import type { Kit } from '../adapter';
 import * as T from 'three';
 import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl';
-import { boxes, gates, halfWidth, pose, type Pos } from '../track';
+import { boxes, gates, pose } from '../track';
 
 export function course(kit: Kit): CustomLayerInterface {
   const scene = new T.Scene(),
     camera = new T.Camera();
-  const cube = new T.BoxGeometry();
-  const materials = new Map<number, T.MeshBasicMaterial>();
-  function group(p: Pos) {
-    const g = new T.Group();
-    g.position.set(p.x - gates[0].x, p.y - gates[0].y, 0);
-    g.rotation.z = -p.heading;
-    scene.add(g);
-    return g;
-  }
-  function block(
-    g: T.Group,
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    d: number,
-    h: number,
-  ) {
-    if (!materials.has(color))
-      materials.set(color, new T.MeshBasicMaterial({ color }));
-    const m = new T.Mesh(cube, materials.get(color));
-    m.position.set(x, y, z);
-    m.scale.set(w, d, h);
-    g.add(m);
-    return m;
-  }
-  const white = 0xffffff,
-    violet = 0x733aff,
-    orange = 0xff641d;
-  gates.forEach((p, i) => {
-    const g = group(p),
-      line = !i || i === gates.length - 1,
-      c = line ? orange : violet;
-    for (const sign of [-1, 1]) {
-      block(g, c, sign * halfWidth, 0, 2.4, 0.36, 0.45, 4.8);
-      block(g, white, sign * (halfWidth - 0.11), -0.24, 2.4, 0.08, 0.02, 4.7);
-      for (let j = 0; j < 3; j++)
-        block(g, c, sign * 0.53, -8 - j * 2, 0.07, 1.36, 0.4, 0.04).rotation.z =
-          -sign * 0.54;
-    }
-    block(g, c, 0, 0, 4.8, 2 * halfWidth + 0.35, 0.5, 0.55);
-    block(g, white, 0, -0.27, 4.62, 2 * halfWidth + 0.2, 0.03, 0.07);
-    if (line)
-      for (let j = 0; j < 40; j++)
-        block(
-          g,
-          (j + Math.floor(j / 20)) % 2 ? white : 0x101022,
-          (j % 20) * 0.5 - 4.75,
-          Math.floor(j / 20) * 0.5,
-          0.06,
-          0.5,
-          0.5,
-          0.04,
-        );
-    else block(g, c, 0, 0, 0.06, 2 * halfWidth, 0.18, 0.05);
-  });
-  // Batch the static gate pieces by colour. Only the crates and traps change.
-  const batches: T.InstancedMesh[] = [];
-  scene.updateMatrixWorld(true);
-  for (const material of materials.values()) {
-    const pieces: T.Matrix4[] = [];
-    scene.traverse((node) => {
-      if (node instanceof T.Mesh && node.material === material)
-        pieces.push(node.matrixWorld);
-    });
-    const batch = new T.InstancedMesh(cube, material, pieces.length);
-    pieces.forEach((matrix, index) => batch.setMatrixAt(index, matrix));
-    batches.push(batch);
-  }
-  scene.clear();
-  scene.add(...batches);
+  const checkpoints = arches();
+  scene.add(checkpoints.root);
   const particles = new Sparks();
   scene.add(particles.mesh);
   const crates = boxes.map((p) => {
@@ -160,6 +91,7 @@ export function course(kit: Kit): CustomLayerInterface {
     const frame = performance.now();
     const delta = last ? (frame - last) / 1000 : 0;
     last = frame;
+    checkpoints.update(feed.next, frame);
     particles.update(delta);
     crates.forEach((item, i) =>
       item.update(now, kit.available[i], i, particles),
@@ -193,14 +125,20 @@ export function course(kit: Kit): CustomLayerInterface {
   const model = new T.Matrix4()
     .makeTranslation(origin.x, origin.y, 0)
     .scale(new T.Vector3(scale, -scale, scale));
+  let repaint: (() => void) | undefined;
   let renderer: T.WebGLRenderer;
   return {
     id: 'sivas',
     type: 'custom',
     renderingMode: '3d',
     onAdd(map, context) {
+      repaint = () => map.triggerRepaint();
       source = sources.get(map);
-      if (source) feed.connect(source, impact, () => {});
+      if (source)
+        feed.connect(source, impact, (next) => {
+          if (next === gates.length) checkpoints.celebrate(particles);
+          map.triggerRepaint();
+        });
       renderer = new T.WebGLRenderer({ canvas: map.getCanvas(), context });
       renderer.autoClear = false;
     },
@@ -211,6 +149,7 @@ export function course(kit: Kit): CustomLayerInterface {
       animate();
       renderer.resetState();
       renderer.render(scene, camera);
+      if (particles.mesh.visible) repaint?.();
     },
     onRemove() {
       feed.close();
