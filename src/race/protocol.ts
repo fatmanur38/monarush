@@ -11,6 +11,7 @@ export type Seat = {
 type Envelope = { version: 1; roundId: number; eventId: string };
 export type Lobby = Envelope & {
   type: 'race:lobby';
+  rulesVersion?: number;
   mode: Mode;
   trackId: string;
   trackHash: string;
@@ -31,6 +32,7 @@ export type Lobby = Envelope & {
   chainRoundId?: number;
 };
 export type Grid = Envelope &
+  Economy &
   Omit<Layout, 'startsAtMs'> & {
     type: 'race:layout';
     mode: Mode;
@@ -87,8 +89,11 @@ export type StrategyV1 = {
   primarySlot: number;
   fallbackSlot: number;
 };
-export type StrategyPlan = Pick<StrategyV1,'trapType'|'primarySlot'|'fallbackSlot'> & {strategy?: StrategyV1};
-export type Stock = Pick<StrategyV1,'bombs'|'nitros'|'shields'>;
+export type StrategyPlan = Pick<
+  StrategyV1,
+  'trapType' | 'primarySlot' | 'fallbackSlot'
+> & { strategy?: StrategyV1 };
+export type Stock = Pick<StrategyV1, 'bombs' | 'nitros' | 'shields'>;
 export type Economy = {
   strategies?: Record<string, StrategyV1>;
   mkrBalances?: Record<string, number>;

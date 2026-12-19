@@ -1,9 +1,17 @@
 import { walletError } from './walletError.ts';
 import type { RoomClient } from '../lib/multiplayer';
-import type { Adapter, Layout, Plan } from './adapter';
-import type { Grid, Lobby, Mode, Packet, Result } from './protocol';
+import type { Adapter, Layout } from './adapter';
+import type {
+  Grid,
+  Lobby,
+  Mode,
+  Packet,
+  Result,
+  StrategyPlan,
+  Economy,
+} from './protocol';
 import { point, pose, trackId } from './track.ts';
-import { seal, trackHash, validGrid } from './round.ts';
+import { strategyOf, seal, trackHash, validGrid } from './round.ts';
 import { networkSession } from './networkSession.ts';
 
 type Wallet = Awaited<
@@ -21,7 +29,7 @@ type Snapshot = {
   pollError?: string;
   verifying?: boolean;
   lobby?: Lobby;
-  layout?: Layout;
+  layout?: Layout & Economy;
   results?: Result[];
   error?: string;
   reason?: string;
@@ -35,7 +43,7 @@ export class Network implements Adapter {
   private sealed?: ReturnType<typeof seal>;
   private grid?: Grid;
   private wallet?: Wallet;
-  private plan?: Plan;
+  private plan?: StrategyPlan;
   private pending?: Grid;
   private proofs = new Map<string, string>();
   private polling = false;
@@ -117,7 +125,15 @@ export class Network implements Adapter {
     this.reset();
     this.names.clear();
   };
-  prepare = (locked: boolean, plan: Plan) => {
+  prepare = (locked: boolean, plan: StrategyPlan) => {
+    if (locked && this.lobby?.phase === 'lobby') {
+      try {
+        plan = { ...plan, strategy: strategyOf(plan) };
+      } catch {
+        this.patch({ error: 'Strateji veya MKR bütçesi geçersiz.' });
+        return () => {};
+      }
+    }
     if (
       locked &&
       this.mode === 'testnet' &&

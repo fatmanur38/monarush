@@ -1,3 +1,4 @@
+import { budget, cost, strategyOf, localPayload } from './strategy.mjs'
 import { verifyRound } from './chain.mjs'
 import { randomUUID, randomInt } from 'node:crypto'
 import track from './track.json' with { type: 'json' }
@@ -64,6 +65,7 @@ export class Race {
     }))
     this.emit('lobby', {
       phase: this.phase,
+      rulesVersion: 2,
       mode: this.loadChain ? 'testnet' : 'local',
       challenge: this.challenge,
       contract: this.loadChain ? process.env.MONAD_CONTRACT : undefined,
@@ -137,9 +139,12 @@ export class Race {
     const seats = this.seats
     const current = () => this.seats === seats && seats.get(p.id) === p
     const fail = (reason) => {
-      if (current()) this.emit('verificationFailed', {
-        playerId: p.id, reason, txHash: hex(m.txHash) ? m.txHash : undefined,
-      })
+      if (current())
+        this.emit('verificationFailed', {
+          playerId: p.id,
+          reason,
+          txHash: hex(m.txHash) ? m.txHash : undefined,
+        })
     }
     if (p.busy) return fail('retry')
     p.busy = true
@@ -206,7 +211,10 @@ export class Race {
           const c = r.revealedChoices[i],
             { slot, energy } = r.resolvedLayout[i]
           if (!c.trapType) s.dnf = true
-          else s.choice = c
+          else {
+            s.choice = c
+            if (r.rulesVersion === 2) s.strategy = r.strategies[i]
+          }
           balances[s.id] = energy
           if (slot)
             placements.push({
@@ -242,6 +250,13 @@ export class Race {
     )
     this.layout =
       verified ?? solve(this.roundId, [...this.seats.keys()], choices)
+    const strategies = {},
+      mkrBalances = {}
+    for (const p of this.seats.values()) {
+      if (p.strategy) strategies[p.id] = p.strategy
+      mkrBalances[p.id] = p.strategy ? budget - cost(p.strategy) : 0
+    }
+    Object.assign(this.layout, { strategies, mkrBalances })
     for (const p of this.active()) p.energy = this.layout.balances[p.id]
     this.transition('resolving', 15000)
     this.emit('layout', { mode: 'local', txHash: null, ...this.layout })
@@ -305,18 +320,27 @@ export class Race {
       hex(m.salt)
     ) {
       const { trapType, primarySlot, fallbackSlot, salt } = m
-      if (
-        hash([
-          this.roundId,
-          trackHash,
-          id,
-          trapType,
-          primarySlot,
-          fallbackSlot,
-          salt,
-        ]) !== p.digest
-      )
+      let strategy
+      try {
+        strategy = strategyOf(m)
+      } catch {
         return
+      }
+      // V1 local digests cannot grant any upgrades or equipment.
+      const payload =
+        m.strategy === undefined
+          ? [
+              this.roundId,
+              trackHash,
+              id,
+              trapType,
+              primarySlot,
+              fallbackSlot,
+              salt,
+            ]
+          : localPayload(this.roundId, trackHash, id, strategy, salt)
+      if (hash(payload) !== p.digest) return
+      p.strategy = strategy
       p.choice = { trapType, primarySlot, fallbackSlot }
       this.sync()
       if (this.active().every((s) => s.choice)) this.resolve()
