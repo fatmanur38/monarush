@@ -105,11 +105,22 @@ export function deploymentEnv() {
 export async function setup() {
   const env = deploymentEnv()
   const rpc = env.MONAD_RPC_URL
-  const transport = http(rpc, { retryCount: 0, timeout: 6000 })
+  const reads = http(rpc, { retryCount: 3, retryDelay: 200, timeout: 6000 })
+  const transport = (options) => {
+    const single = http(rpc, { retryCount: 0, timeout: 6000 })(options)
+    const reader = reads(options)
+    return {
+      ...single,
+      request: (request, config) =>
+        /^eth_(get|chainId|estimateGas|gasPrice|feeHistory|maxPriorityFeePerGas|blockNumber|call)/.test(request.method)
+          ? reader.request(request, config)
+          : single.request(request, config),
+    }
+  }
   const client = createPublicClient({
     chain,
     // Retry transient read failures without replaying wallet submissions.
-    transport: http(rpc, { retryCount: 3, retryDelay: 200, timeout: 6000 }),
+    transport: reads,
     pollingInterval: 300,
     cacheTime: 0,
   })
