@@ -28,3 +28,41 @@ Import adapter and commitment from contracts/adapter.mjs. Pass the public contra
 4. After reveal deadline any player can call api.write(wallet,'resolve',[BigInt(chainRoundId)]) and send race:resolved with txHash in resolving. Retry race:resolved with a fresh eventId on race:verificationFailed after finality. After 60 seconds the room cancels. Missing reveals are DNF. Check api.receipt(txHash,'Resolved') and api.read(chainRoundId) against race:layout before race:ack. Zero slot means no placement. Only server timing determines finishing order.
 
 Local development follows server/race-protocol.md. A network failure never selects local mode.
+
+## Approval budget and deployment rehearsal
+
+The server follows the contract deadlines. Commit must be included before creation +20 s. Reveal must be included from +20 s inclusive to +30 s exclusive. A wallet click does not guarantee inclusion. Room creation confirmation, finality and server receipt verification all consume commit time. Late lock receipts cannot open a new window. The 60 s resolving timeout and 15 s layout acknowledgement timeout are separate.
+
+Run `forge test --match-test 'test(Two|Four)'` in contracts. These are synthetic block timestamps with a 3 s initial lock delay and serial approvals. Each step includes signing, RPC and inclusion. Reveal steps start at the commit deadline.
+
+| Seats | Commit step | Reveal step | Revealed | Outcome |
+|---|---|---|---|---|
+| 2 | 8 s | 4 s | 2 | Last commit at +19 s |
+| 2 | 5 s | 5 s | 1 | Second reveal at +30 s rejected, cancelled |
+| 4 | 4 s | 2 s | 4 | All accepted |
+| 4 | 5 s | 2 s | 3 | Fourth commit at +23 s rejected |
+| 4 | 4 s | 4 s | 2 | Last two reveals missed, DNF |
+
+Do not rely on 20/10 for manual approvals. Prepare choices before lock and use independent wallets in parallel. Display remaining time from chain deadlines, refresh block time before reveal simulation, and reserve room for inclusion. For a future deployment with manual wallets, trial 60/45 s and measure receipt percentiles before choosing constants. The current contract still uses 20/10. Anvil smoke uses parallel unlocked accounts and advances block time. It cannot measure human approval latency.
+
+### Safe operator sequence
+
+From contracts, build and rehearse without signing. Do not use addresses or hashes from dry-run output as deployment evidence.
+
+```sh
+set -eu
+export MONAD_RPC_URL=https://testnet-rpc.monad.xyz
+test "$(cast chain-id --rpc-url "$MONAD_RPC_URL")" = 10143
+forge test
+forge script script/Deploy.s.sol:Deploy --rpc-url "$MONAD_RPC_URL"
+```
+
+Only the operator should unlock the encrypted account on their own machine. Check the public sender's test MON balance against a fresh estimate and reserve fees for gameplay in each participant's wallet. Rehearse again with the intended sender before approving the broadcast above.
+
+```sh
+sender=$(cast wallet address --account monarush)
+cast balance "$sender" --ether --rpc-url "$MONAD_RPC_URL"
+forge script script/Deploy.s.sol:Deploy --sender "$sender" --rpc-url "$MONAD_RPC_URL"
+```
+
+After operator approval and broadcast, use the actual deployment transaction hash as the argument to `node verify-deploy.mjs 0x…`. Wait for finality and retry verification if needed. Record the printed public links and gas, then set MONAD_CONTRACT on the service. Run a two-wallet and four-wallet testnet round using the handoff above. Record Created and Resolved transaction links, per-wallet commit and reveal links, actual elapsed times and layout agreement. On any RPC, receipt or timing failure keep testnet mode, report the failure and retry only while the phase allows it. Never start a local race automatically.
