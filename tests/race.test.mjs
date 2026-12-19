@@ -156,3 +156,63 @@ test('ordered movement finishes two drivers, rejects teleport and self mine hits
     ['A', 'B'],
   )
 })
+
+test('chain room requires authenticated seats, matching round and verified layout before ack', async () => {
+  let now = 1000,
+    seq = 0
+  const events = [],
+    ids = ['A', 'B']
+  const race = new Race(
+    new Map(ids.map((id) => [id, {}])),
+    (m) => events.push(m),
+    () => now,
+  )
+  const api = {
+    authenticate: async (_, wallet) => wallet,
+    receipt: async (tx) => ({ roundId: tx.endsWith('0') ? 8n : 7n }),
+    read: async () => ({
+      participants: ids,
+      trackHash,
+      rulesVersion: 1,
+      commitDeadline: 21n,
+      revealDeadline: 31n,
+      status: now < 21000 ? 1 : 2,
+      revealedChoices: ids.map(() => ({ trapType: 1, primarySlot: 3 })),
+      resolvedLayout: [
+        { slot: 3, energy: 90 },
+        { slot: 5, energy: 90 },
+      ],
+    }),
+  }
+  race.loadChain = async () => api
+  const send = (id, type, data = {}) =>
+    race.handle(id, {
+      type: 'race:' + type,
+      version: 1,
+      eventId: String(++seq),
+      roundId: 0,
+      ...data,
+    })
+  const txHash = '0x' + '11'.repeat(32)
+  for (const id of ids) {
+    race.join(id)
+    await send(id, 'wallet', { wallet: id })
+    send(id, 'ready', { ready: true, trackId: track.trackId })
+  }
+  await send('A', 'lock', { txHash })
+  assert.equal(race.chainRoundId, 7)
+  send('A', 'commit', { digest: txHash })
+  assert.equal(race.seats.get('A').digest, undefined)
+  now = 21000
+  race.tick()
+  now = 31000
+  race.tick()
+  await send('B', 'resolved', { txHash: '0x' + '00'.repeat(32) })
+  for (const id of ids) send(id, 'ack', { trackHash })
+  assert.equal(race.phase, 'resolving')
+  assert.equal(race.layout, null)
+  await send('B', 'resolved', { txHash })
+  assert.equal(events.at(-1).mode, 'testnet')
+  for (const id of ids) send(id, 'ack', { trackHash })
+  assert.equal(race.phase, 'countdown')
+})

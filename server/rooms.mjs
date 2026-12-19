@@ -1,3 +1,4 @@
+import { testnet } from './chain.mjs';
 import { Race } from './race.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -46,7 +47,13 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
           if(!state)return reject(ws,'Önce sürüşe başla.');
           if(rooms.size>=500)return reject(ws,'Sunucu dolu, biraz sonra tekrar dene.');
           do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
-          room={code,players:new Map(),spawn:state,emptySince:0};if(message.race===true)room.race=new Race(room.players,m=>broadcast(room,m));
+          const chain=message.mode==='testnet';
+          if(chain && (!process.env.MONAD_CONTRACT || message.race!==true))return reject(ws,'Testnet yapılandırılmadı.');
+          room={code,players:new Map(),spawn:state,emptySince:0};
+          if(message.race===true){
+            room.race=new Race(room.players,m=>broadcast(room,m));
+            if(chain)room.race.loadChain=testnet;
+          }
           rooms.set(code,room);
         }else{
           if(!/^[A-F0-9]{8}$/.test(code) || !rooms.has(code))return reject(ws,'Oda bulunamadı veya süresi doldu. Yeni bir oda oluşturun.');

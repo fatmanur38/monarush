@@ -1,3 +1,4 @@
+import { verifyRound } from './chain.mjs'
 import { randomUUID, randomInt } from 'node:crypto'
 import track from './track.json' with { type: 'json' }
 import { solve, hash, valid, trackHash } from './chaos.mjs'
@@ -34,6 +35,9 @@ export class Race {
     this.respawn = []
     this.results = []
     this.layout = null
+    this.chainRoundId = undefined
+    this.pending = false
+    this.challenge = randomUUID()
   }
   join(id) {
     this.seats.set(id, { id, ready: false, seen: new Set(), nextGate: 1 })
@@ -52,12 +56,16 @@ export class Race {
     const players = Array.from(this.seats.values(), (p) => ({
       id: p.id,
       ready: p.ready,
+      wallet: p.wallet,
       committed: !!p.digest,
       revealed: !!p.choice,
       dnf: !!p.dnf,
     }))
     this.emit('lobby', {
       phase: this.phase,
+      mode: this.loadChain ? 'testnet' : 'local',
+      challenge: this.challenge,
+      chainRoundId: this.chainRoundId,
       players,
       trackId,
       trackHash,
@@ -101,6 +109,10 @@ export class Race {
   }
   tick() {
     if (!this.deadline || this.now() < this.deadline) return
+    if (this.loadChain && this.phase === 'commit')
+      return this.transition('reveal', Math.max(1, this.revealEnd - this.now()))
+    if (this.loadChain && this.phase === 'reveal')
+      return this.transition('resolving', 60000)
     switch (this.phase) {
       case 'commit':
         this.transition('reveal', 10000)
@@ -118,7 +130,99 @@ export class Race {
         this.finish('cancelled')
     }
   }
-  resolve() {
+  async chainAction(p, m, host) {
+    const seats = this.seats
+    const current = () => this.seats === seats && seats.get(p.id) === p
+    if (p.busy) return
+    p.busy = true
+    try {
+      const api = await this.loadChain()
+      if (!current()) return
+      if (m.type === 'race:wallet' && this.phase === 'lobby' && !p.wallet) {
+        const wallet = await api.authenticate(
+          'MONARUSH ' + this.challenge + ' ' + p.id,
+          m.wallet,
+          m.signature,
+        )
+        if (
+          !current() ||
+          this.phase !== 'lobby' ||
+          this.active().some((s) => s.wallet === wallet)
+        )
+          return
+        p.wallet = wallet
+        this.sync()
+        return
+      }
+      const creating = m.type === 'race:lock'
+      if (!hex(m.txHash) || this.pending) return
+      const players = [...seats.values()]
+      if (creating) {
+        if (
+          !host ||
+          this.phase !== 'lobby' ||
+          players.length < 2 ||
+          !players.every((s) => s.ready && s.wallet)
+        )
+          return
+      } else if (
+        m.type !== 'race:resolved' ||
+        this.phase !== 'resolving' ||
+        this.layout
+      )
+        return
+      this.pending = p
+      const r = await verifyRound(api, m.txHash, players, this.chainRoundId)
+      if (!current() || this.phase !== (creating ? 'lobby' : 'resolving'))
+        return
+      if (creating) {
+        if (
+          r.status !== 1 ||
+          players.length !== seats.size ||
+          !players.every((s) => s.ready && seats.get(s.id) === s)
+        )
+          return
+        const remaining = Number(r.commitDeadline) * 1000 - this.now()
+        if (remaining <= 0) return
+        this.chainRoundId = r.id
+        this.revealEnd = Number(r.revealDeadline) * 1000
+        this.transition('commit', remaining)
+      } else {
+        if (r.status === 3) return this.finish('cancelled')
+        if (r.status !== 2) return
+        const placements = [],
+          balances = {}
+        players.forEach((s, i) => {
+          const c = r.revealedChoices[i],
+            { slot, energy } = r.resolvedLayout[i]
+          if (!c.trapType) s.dnf = true
+          else s.choice = c
+          balances[s.id] = energy
+          if (slot)
+            placements.push({
+              playerId: s.id,
+              slotId: slot,
+              trapType: c.trapType,
+              primary: slot === c.primarySlot,
+            })
+        })
+        this.resolve({
+          trackHash,
+          placements,
+          balances,
+          mode: 'testnet',
+          txHash: m.txHash,
+          chainRoundId: r.id,
+        })
+      }
+    } catch {
+      if (current()) this.emit('verificationFailed', { playerId: p.id })
+    } finally {
+      p.busy = false
+      if (this.pending === p) this.pending = false
+    }
+  }
+  resolve(verified) {
     for (const p of this.seats.values()) if (!p.choice) p.dnf = true
     if (this.active().length < 2) return this.finish('cancelled')
     const choices = new Map(
@@ -126,10 +230,11 @@ export class Race {
         .filter((p) => p.choice)
         .map((p) => [p.id, p.choice]),
     )
-    this.layout = solve(this.roundId, [...this.seats.keys()], choices)
+    this.layout =
+      verified ?? solve(this.roundId, [...this.seats.keys()], choices)
     for (const p of this.active()) p.energy = this.layout.balances[p.id]
     this.transition('resolving', 15000)
-    this.emit('layout', { ...this.layout, mode: 'local', txHash: null })
+    this.emit('layout', { mode: 'local', txHash: null, ...this.layout })
   }
   handle(id, m) {
     this.tick()
@@ -148,6 +253,11 @@ export class Race {
       return
     p.seen.add(m.eventId)
     const host = id === this.players.keys().next().value
+    if (this.loadChain) {
+      if (['race:commit', 'race:reveal'].includes(m.type)) return
+      if (['race:wallet', 'race:lock', 'race:resolved'].includes(m.type))
+        return this.chainAction(p, m, host)
+    }
     if (this.phase === 'finished' && host && m.type === 'race:rematch') {
       this.roundId++
       this.reset()
@@ -202,6 +312,7 @@ export class Race {
       if (this.active().every((s) => s.choice)) this.resolve()
     } else if (
       this.phase === 'resolving' &&
+      this.layout &&
       m.type === 'race:ack' &&
       m.trackHash === trackHash
     ) {
