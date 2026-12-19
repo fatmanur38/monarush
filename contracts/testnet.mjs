@@ -108,7 +108,8 @@ export async function setup() {
   const transport = http(rpc, { retryCount: 0, timeout: 6000 })
   const client = createPublicClient({
     chain,
-    transport,
+    // Retry transient read failures without replaying wallet submissions.
+    transport: http(rpc, { retryCount: 3, retryDelay: 200, timeout: 6000 }),
     pollingInterval: 300,
     cacheTime: 0,
   })
