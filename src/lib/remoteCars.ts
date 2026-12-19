@@ -2,12 +2,13 @@ import type { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { buildCar, disposeCar } from './car';
-import type { RoomClient, PlayerState } from './multiplayer';
+import { RemoteMotion } from './remoteMotion';
+import type { RoomClient } from './multiplayer';
 
 type RemoteCar = {
   car: ReturnType<typeof buildCar>;
   wheels: THREE.Object3D[];
-  state: PlayerState;
+  motion: RemoteMotion;
   brake?: THREE.MeshStandardMaterial;
 };
 export class RemoteCars {
@@ -55,36 +56,29 @@ export class RemoteCars {
           if (o.name === 'brake-light' && o instanceof THREE.Mesh)
             brake = o.material;
         });
-        item = { car, wheels, state: { ...peer.state }, brake };
+        item = { car, wheels, motion: new RemoteMotion(), brake };
         this.cars.set(peer.id, item);
         scene.add(car);
       }
-      const target = peer.state,
-        s = item.state;
-      const jump = Math.hypot(target.lng - s.lng, target.lat - s.lat) > 0.001;
-      const t = jump ? 1 : 1 - Math.exp(-14 * dt);
-      s.lng += (target.lng - s.lng) * t;
-      s.lat += (target.lat - s.lat) * t;
-      const angle = target.heading - s.heading;
-      s.heading += Math.atan2(Math.sin(angle), Math.cos(angle)) * t;
+      const s = item.motion.read(peer.state, now);
       const coordinate = MercatorCoordinate.fromLngLat([s.lng, s.lat], 0);
       const x = (coordinate.x - origin.x) / scale,
         y = -(coordinate.y - origin.y) / scale;
       const distance = Math.hypot(x, y);
       item.car.visible = distance < 2000;
       if (vehicle === 'linea' && distance < 90)
-        exhaust.emit(item.car, coordinate, scale, s.heading, target.speed, now);
-      if (target.horn)
+        exhaust.emit(item.car, coordinate, scale, s.heading, s.speed, now);
+      if (peer.state.horn)
         this.hornLevel = Math.max(this.hornLevel, 1 - distance / 65);
       item.car.position.set(x, y, 0);
       item.car.rotation.z = -s.heading;
       for (const w of item.wheels) {
-        if (w.position.y > 0) w.rotation.z = -target.wheelAngle;
-        w.rotation.x -= (target.speed * dt) / 0.325;
+        if (w.position.y > 0) w.rotation.z = -s.wheelAngle;
+        w.rotation.x -= (s.speed * dt) / 0.325;
       }
-      item.car.updateSignals(target, dt);
+      item.car.updateSignals(peer.state, dt);
       if (item.brake)
-        item.brake.emissiveIntensity = target.braking ? 2.8 : 0.35;
+        item.brake.emissiveIntensity = peer.state.braking ? 2.8 : 0.35;
     }
     return this.cars.size > 0;
   }
