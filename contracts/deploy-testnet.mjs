@@ -4,6 +4,7 @@ import { adapter } from './adapter.mjs'
 import { trackHash } from '../server/chaos.mjs'
 import {
   guarded,
+  idleNonce,
   requireSafe,
   setup,
   build,
@@ -36,6 +37,8 @@ await guarded(async () => {
       sender.account.address !== other.account.address,
       'Use distinct wallets',
     )
+    const nonce = await idleNonce(client, sender.account.address)
+    await idleNonce(client, other.account.address)
     await budget(client, other.account.address, 450000n)
     const request = { account: sender.account, data: artifact.bytecode.object }
     const gas = await client.estimateGas(request)
@@ -52,6 +55,7 @@ await guarded(async () => {
     hash = await sender.deployContract({
       abi: artifact.abi,
       bytecode: request.data,
+      nonce,
       gas: (gas * 12n) / 10n,
     })
     save(journal, { hash, sourceCommit, sentAt })

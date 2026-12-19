@@ -6,7 +6,7 @@ import { adapter, commitment, commitmentV2, v2Abi } from './adapter.mjs'
 import { verifyResolved } from './browser.mjs'
 import { verifyRound } from '../server/chain.mjs'
 import { solve, trackHash, reachable } from '../server/chaos.mjs'
-import { finalized, requireSafe } from './testnet.mjs'
+import { explorer, finalized, requireSafe } from './testnet.mjs'
 
 export async function runRound({
   client,
@@ -46,12 +46,14 @@ export async function runRound({
       row.submitStartedAt = new Date(sent).toISOString()
       const hash = await api.submit(wallets[i], name, args)
       row.hash = hash
+      if (!local) row.explorer = explorer + '/tx/' + hash
       row.hashReceivedAt = new Date().toISOString()
       record(report)
       const receipt = await client.waitForTransactionReceipt({
         hash,
         timeout: 20000,
       })
+      row.receiptStatus = receipt.status
       row.receiptMs = Date.now() - sent
       row.gasUsed = String(receipt.gasUsed)
       row.blockNumber = String(receipt.blockNumber)

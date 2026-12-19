@@ -1,4 +1,12 @@
-import { guarded, requireSafe, setup, build, budget, save } from './testnet.mjs'
+import {
+  idleNonce,
+  guarded,
+  requireSafe,
+  setup,
+  build,
+  budget,
+  save,
+} from './testnet.mjs'
 import { runRound } from './round-check.mjs'
 
 await guarded(async () => {
@@ -14,8 +22,10 @@ await guarded(async () => {
     wallets[0].account.address !== wallets[1].account.address,
     'Use distinct wallets',
   )
-  for (const [i, w] of wallets.entries())
+  for (const [i, w] of wallets.entries()) {
+    await idleNonce(client, w.account.address)
     await budget(client, w.account.address, i === 0 ? 1800000n : 450000n)
+  }
   const file = new URL(
     './deployments/round-v2-' + Date.now() + '.json',
     import.meta.url,
