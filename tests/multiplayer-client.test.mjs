@@ -1,3 +1,4 @@
+import { checkRoom } from '../src/lib/checkRoom.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -104,4 +105,9 @@ test('a paid car without wallet proof falls back to starter on join',async t=>{
   const guest=await wait(b,s=>s.status==='online');
   assert.equal(a.getVehicle(),'rio');
   assert.notEqual(guest.peers[0].state.vehicle,'linea');
+});
+
+test('startup check exchanges poses in a temporary multiplayer room',async t=>{
+  await fixture(t);
+  await checkRoom();
 });

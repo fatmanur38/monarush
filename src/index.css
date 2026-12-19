@@ -19,3 +19,26 @@ body,
   overflow: hidden;
   background: #0a0f1a;
 }
+
+.startupCheck {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  overflow: auto;
+  padding: 24px;
+  background: radial-gradient(ellipse at top, #332366, #100d20 70%);
+}
+.startupCheck section { max-width: 32rem; line-height: 1.5; }
+.startupCheck strong { color: #35e7ff; letter-spacing: .15em; }
+.startupCheck h1 { line-height: 1.1; }
+.startupCheck button {
+  font: inherit;
+  font-weight: 700;
+  color: #100d20;
+  background: #b7a5ff;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.startupCheck a { color: #d9ceff; }

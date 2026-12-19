@@ -6,7 +6,7 @@ Geliştirme planı için [AGENTS.md](AGENTS.md) ve [beş saatlik görev dağıl�
 
 ## Garaj ve araç kontrolleri
 
-Ana menüde veya serbest sürüşte **Garaj** düğmesiyle Kia Rio Sedan ve **Taksi çıkması Linea** arasında geçiş yapabilirsin. Tarayıcı seçimini saklar. Linea hareket ederken egzozundan siyah duman çıkar.
+Rio ücretsizdir. **Garaj** ekranında Sarı Taksi için cüzdan sahipliği doğrulanır. [Garaj kurulumu](docs/VEHICLE-MARKET.md) ve [reklam panoları](docs/BILLBOARD-MARKET.md) ayrı Testnet kontratları kullanır. Linea hareket ederken egzozundan siyah duman çıkar.
 
 - H tuşunu basılı tutarak korna çal. L ile çift selektör yap, tekrarlamak için basılı tut.
 - Serbest sürüşte F de selektör yapar. Ekrandaki korna ve selektör düğmeleri dokunmayla çalışır.
@@ -14,14 +14,16 @@ Ana menüde veya serbest sürüşte **Garaj** düğmesiyle Kia Rio Sedan ve **Ta
 
 ## Arkadaşlarla yarış
 
+[Bağlantı kontrolü](https://monarush.vercel.app/?check=1) iki geçici istemciyle oda kurulumunu ve karşılıklı hareket iletimini sınar.
+
 İki ila dört oyuncu aynı Node sunucusunu açar. Aynı ağda `npm run dev -- --host 0.0.0.0` ile başlatıp bilgisayarın yerel IP adresini ve Vite portunu kullanabilirsin. İnternet üzerinden tek sunucu örneği, HTTPS ve `/multiplayer` için WebSocket yükseltme desteği gerekir. Üretimde `npm start` varsayılan olarak 3000 portunu kullanır.
 
-1. Herkes adını ve aynı modu seçer. **YEREL SİMÜLASYON** sunucuda çalışır. Oda sahibi sekiz karakterli kodu paylaşır.
-2. Her oyuncu gizli tuzağını ve iki farklı yuvayı seçip hazır olur. Oda sahibi yarışı kilitler. Yerel modda commit ve reveal otomatik yürür.
-3. Geri sayımdan sonra W ile hızlan, F ile ekipmanı kullan, Shift ile 15 enerjiye nitro aç. Ağ yarışında R kapalıdır. Kapı kaçırırsan gerisine dönüp ileri yönde tekrar geç.
+1. Herkes adını ve aynı modu seçer. **Hızlı Yarış** sunucuda çalışır. Oda sahibi sekiz karakterli kodu paylaşır.
+2. Her oyuncu 200 MKR ile araç yükseltmelerini, ekipmanını, gizli tuzağını ve iki farklı yuvayı seçip hazır olur. Oda sahibi yarışı kilitler. Yerel modda commit ve reveal otomatik yürür.
+3. Geri sayımdan sonra W ile hızlan, F ile ekipmanı kullan, 1 ile bomba, 2 ile kalkan, Shift ile nitro kullan. Nitro önce stoktan, sonra 15 enerjiden düşer. Ağ yarışında R kapalıdır. Kapı kaçırırsan gerisine dönüp ileri yönde tekrar geç.
 4. Bitişte oda sahibi rövanş açabilir. Bağlantının kopması yarış sırasında DNF sayılır.
 
-**Monad Testnet** için [kontrat kurulumunu](contracts/README.md) izle. Doğrulanmış adresi derleme sırasında `VITE_MONAD_CONTRACT`, sunucuda `MONAD_CONTRACT` olarak ayarla. İsteğe bağlı `MONAD_RPC_URL` yalnızca sunucu içindir. Her oyuncu 10143 ağında test MON bakiyesi olan ayrı bir cüzdanla imza verir. Oda sahibi createRound işlemini onaylar. Oyuncular ayrı cihazlarda 20 saniyelik commit ve 10 saniyelik reveal pencerelerinde işlemlerini onaylar. Resolve işlemini bir katılımcı gönderir. Makbuz doğrulaması başarısız olursa aynı aşamada yeniden dene. Yerel Anvil testi gerçek Testnet dağıtımını doğrulamaz.
+**Monad Testnet** için [RaceRoomV2 kurulumunu](docs/MKR-CONTRACTS.md) izle. Doğrulanmış adresi derleme sırasında `VITE_MONAD_CONTRACT`, sunucuda `MONAD_CONTRACT` olarak ayarla. İsteğe bağlı `MONAD_RPC_URL` yalnızca sunucu içindir. Her oyuncu 10143 ağında test MON bakiyesi olan ayrı bir cüzdanla imza verir. Oda sahibi createRound işlemini onaylar. Oyuncular ayrı cihazlarda 20 saniyelik commit ve 10 saniyelik reveal pencerelerinde işlemlerini onaylar. Resolve işlemini bir katılımcı gönderir. Makbuz doğrulaması başarısız olursa aynı aşamada yeniden dene. Yerel Anvil testi gerçek Testnet dağıtımını doğrulamaz.
 
 ## Existing OpenWorld driving features
 
