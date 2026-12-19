@@ -1,4 +1,10 @@
-# 🌍 OpenWorld
+# MONARUSH
+
+**Every Street Is a Racetrack.** Kayseri sokaklarında arkadaşlarınla yarış. Gizli tuzakların ortak pisti nasıl değiştireceğini keşfet.
+
+Geliştirme planı için [AGENTS.md](AGENTS.md) ve [beş saatlik görev dağılımını](docs/SPRINT.md) oku. Yarış ve Monad entegrasyonu planlanan özelliklerdir. Mevcut sürüş ve oda altyapısı OpenWorld üzerinden geliştirildi. Kaynak geçmişini, görsel atıfları ve lisans bilgilerini koru.
+
+## Existing OpenWorld driving features
 
 Start on **Sivas Bulvarı in Kayseri**. Use **Konuma git** to switch to
 İstasyon Caddesi, Fuzuli Caddesi, Kocasinan Bulvarı or Cumhuriyet Meydanı. Choose **← Küre**
