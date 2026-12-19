@@ -91,7 +91,7 @@ test('production server serves the game and health endpoint without exposing sou
   t.after(async()=>{multiplayer.close();await new Promise(r=>server.close(r));});
   const base=`http://127.0.0.1:${server.address().port}`;
   assert.equal((await fetch(base+'/health')).status,200);
-  const index=await fetch(base+'/');assert.equal(index.status,200);assert.match(await index.text(),/OpenWorld/);
+  const index=await fetch(base+'/');assert.equal(index.status,200);assert.match(await index.text(),/<title>MONARUSH/);
   assert.equal((await fetch(base+'/server/rooms.mjs')).status,404);
   assert.equal((await fetch(base+'/%2e%2e%2fpackage.json')).status,403);
 });

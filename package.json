@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server/index.mjs",
     "dev": "vite",
+    "pretest": "npm run build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
