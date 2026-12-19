@@ -111,3 +111,20 @@ test('startup check exchanges poses in a temporary multiplayer room',async t=>{
   await fixture(t);
   await checkRoom();
 });
+
+test('Corolla survives room creation, joining and switching back to Rio', async t => {
+  const {a,b}=await fixture(t);
+  a.selectVehicle('corolla');
+  a.create('Corolla');
+  const host=await wait(a,s=>s.status==='online');
+  b.selectVehicle('corolla');
+  b.join('Second',host.room);
+  const guest=await wait(b,s=>s.status==='online');
+  assert.equal(guest.spawn.vehicle,'corolla');
+  assert.equal(guest.peers[0].state.vehicle,'corolla');
+  await wait(a,s=>s.peers[0]?.state.vehicle==='corolla');
+  b.selectVehicle('rio');
+  await wait(a,s=>s.peers.length===1&&!s.peers[0].state.vehicle);
+  b.selectVehicle('corolla');
+  await wait(a,s=>s.peers[0]?.state.vehicle==='corolla');
+});

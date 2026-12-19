@@ -96,7 +96,7 @@ export class AvatarLayer implements CustomLayerInterface {
       this.wheels = [];
       this.brakeLight = undefined;
     }
-    this.car = buildCar(this.room?.getVehicle());
+    this.car = buildCar(this.room?.getVehicle(), () => this.map.triggerRepaint());
     this.car.traverse((o) => {
       if (o.name === 'wheel') {
         o.rotation.order = 'ZXY';

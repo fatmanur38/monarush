@@ -180,3 +180,28 @@
     font-size: 15px;
   }
 }
+.vehicle-market .vm-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-y: auto;
+  min-height: 134px;
+  padding: 3px;
+  scrollbar-color: #836ef9 transparent;
+}
+.vehicle-market .vm-list button {
+  padding: 11px;
+  align-content: center;
+}
+.vehicle-market .vm-list span {
+  font-size: 15px;
+}
+.vehicle-market .vm-list strong {
+  font-size: 12px;
+}
+.vehicle-market .vm-shop {
+  min-height: 0;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .vehicle-market .vm-list {
+    min-height: 112px;
+  }
+}

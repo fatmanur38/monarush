@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -94,4 +95,27 @@ test('production server serves the game and health endpoint without exposing sou
   const index=await fetch(base+'/');assert.equal(index.status,200);assert.match(await index.text(),/<title>MONARUSH/);
   assert.equal((await fetch(base+'/server/rooms.mjs')).status,404);
   assert.equal((await fetch(base+'/%2e%2e%2fpackage.json')).status,403);
+});
+
+
+test('production serves the licensed Corolla GLB and keeps the local Linea source private', async t => {
+  const {server,multiplayer}=createGameServer();
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{multiplayer.close();await new Promise(r=>server.close(r));});
+  const base=`http://127.0.0.1:${server.address().port}/assets/`;
+  const files=await readdir(new URL('../dist/assets/',import.meta.url));
+  const model=files.find(name=>/^corolla-.*\.glb$/.test(name));
+  assert.ok(model);
+  const response=await fetch(base+model);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('content-type'),'model/gltf-binary');
+  const glb=Buffer.from(await response.arrayBuffer());
+  assert.equal(glb.toString('ascii',0,4),'glTF');
+  const {asset,nodes}=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.match(asset.extras.license,/CC-BY-SA-4.0/);
+  assert.match(asset.extras.author,/Blender Boy/);
+  for(const key of ['paint','window','tyre','rim','light','brake'])
+    assert.ok(nodes.some(n=>n.name===key), key);
+  assert.equal((await fetch(base+'fiat_linea.glb')).status,404);
 });
