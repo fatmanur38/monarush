@@ -271,11 +271,8 @@ own Photon endpoint. Map tiles and online place search require internet access.
 
 ## Two-player rooms
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Ffatmanur38%2Fmonarush%2Ftree%2Fmain)
-
-This opens the main branch with the free web-service settings already
-filled in. For this private repository, grant Render's GitHub App access to
-`fatmanur38/monarush` when prompted, then review and deploy the Blueprint.
+Follow the [Vercel and Render deployment guide](docs/DEPLOYMENT.md).
+Use the free Node web service on `feat/integration` for race and free-drive rooms.
 
 Open **Birlikte sür**, enter a player name and choose **Oda oluştur**. Share the
 invite link, or send the eight-character room code. The second player enters a
@@ -287,7 +284,7 @@ Opening the room panel stops your own car. A connection drop removes remote
 cars and starts reconnection; empty rooms expire after about one minute. Server
 restarts clear rooms, so create a new room after a deployment or restart.
 
-The client sends poses at 10 Hz via a same-origin WebSocket (`/multiplayer`).
+The client sends poses at 10 Hz via `VITE_MULTIPLAYER_URL` or the same-origin WebSocket (`/multiplayer`).
 `server/rooms.mjs` validates and relays them. Remote cars smooth their movement
 between packets. There is no third-party multiplayer account, database or API
 key. Room state is in server memory; run **one server instance**. Horizontal
