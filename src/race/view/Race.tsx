@@ -4,7 +4,7 @@ import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
 import { driftAngle, stopped } from '../../lib/drivePhysics';
 import type { Adapter, Layout } from '../local';
-import { crosses, gates, pose, relative } from '../track';
+import { crosses, gates, point, pose, relative } from '../track';
 import { course } from './course';
 
 export interface Scene {
@@ -50,9 +50,14 @@ export function Race({
       other = 0,
       finish = 0,
       running = false,
-      last = 0;
+      lastReport = 0,
+      opponentDistance = 85;
     const reset = () => {
-      Object.assign(s, stopped(), pose(gates[next - 1]));
+      const start =
+        next === 1 && link.peer
+          ? point(10, link.id < link.peer ? -1.15 : 1.15)
+          : gates[next - 1];
+      Object.assign(s, stopped(), pose(start));
       map.jumpTo({
         center: s,
         bearing: (s.heading * 180) / Math.PI,
@@ -64,7 +69,10 @@ export function Race({
     const kit = equipment(link, layout, s);
     map.addLayer(course(kit));
     const off = link.listen((e) => {
-      if (e.type === 'race:progress' && e.nextGate) opponent = e.nextGate;
+      if (e.type === 'race:progress' && e.nextGate) {
+        opponent = e.nextGate;
+        opponentDistance = e.distance ?? Infinity;
+      }
       if (e.type === 'race:finish' && e.elapsedMs) other = e.elapsedMs;
     });
     function key(e: KeyboardEvent) {
@@ -89,10 +97,29 @@ export function Race({
         Math.atan2(-target.side, -target.along) +
         gates[Math.min(next, gates.length - 1)].heading -
         s.heading;
+      const distance = Math.hypot(target.along, target.side);
+      const tie = link.id > link.peer;
+      const behind =
+        opponent > next ||
+        (opponent === next &&
+          (opponentDistance < distance ||
+            (opponentDistance === distance && tie)));
       const rank =
-        (other && (!finish || other < finish)) || (!finish && opponent > next)
+        link.peer &&
+        (other
+          ? !finish || other < finish || (other === finish && tie)
+          : !finish && behind)
           ? 2
           : 1;
+      if (link.peer && running && now - lastReport >= 150) {
+        link.send({
+          type: 'race:progress',
+          nextGate: next,
+          elapsedMs: ms,
+          distance,
+        });
+        lastReport = now;
+      }
       if (!finish) map.triggerRepaint();
       show({
         ...kit.read(now),
@@ -102,7 +129,7 @@ export function Race({
         speed: Math.round(Math.abs(s.speed) * 3.6),
         drift: driftAngle(s),
         angle,
-        distance: Math.round(Math.hypot(target.along, target.side)),
+        distance: Math.round(distance),
         done: !!finish,
         other,
       });
@@ -113,11 +140,7 @@ export function Race({
       kit.move(previous, now);
       if (crosses(relative(previous, gates[next]), relative(s, gates[next]))) {
         next++;
-        link.send({
-          type: 'race:progress',
-          nextGate: next,
-          elapsedMs: now - layout.startsAtMs,
-        });
+        lastReport = 0;
         if (next === gates.length) {
           finish = now - layout.startsAtMs;
           running = false;
@@ -127,10 +150,10 @@ export function Race({
         }
       }
       Object.assign(previous, s);
-      last = now;
     });
     const timer = setInterval(() => {
-      if (last || !running) refresh();
+      refresh();
+      if (finish && (!link.peer || other)) clearInterval(timer);
     }, 80);
     return () => {
       unsubscribe();

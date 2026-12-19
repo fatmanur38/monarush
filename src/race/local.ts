@@ -18,6 +18,7 @@ export type Packet = {
   layout?: Layout;
   elapsedMs?: number;
   nextGate?: number;
+  distance?: number;
   effect?: string;
   position?: Pos;
   boxId?: number;
