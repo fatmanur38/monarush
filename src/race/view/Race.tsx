@@ -1,3 +1,6 @@
+import { stockLabels } from '../strategy/stock';
+import type { Stock } from '../strategy/model';
+import '../strategy/strategy.css';
 import { Icon } from '../ui/Graphics';
 import { countdown, raceNotice } from '../ui/presentation';
 import { useEffect, useState } from 'react';
@@ -29,6 +32,7 @@ export function Race({
   retry: () => void;
 }) {
   const [hud, show] = useState(() => ({
+    stock: undefined as Stock | undefined,
     item: '',
     notice: '',
     boost: false,
@@ -100,6 +104,7 @@ export function Race({
       const distance = Math.hypot(target.along, target.side);
       if (!finish) map.triggerRepaint();
       show({
+        stock: undefined,
         ...kit.read(now),
         next,
         rank,
@@ -153,6 +158,7 @@ export function Race({
       </main>
     );
   const cue = countdown(hud.ms);
+  const { stock } = hud;
   const final = hud.next === gates.length - 1;
   const itemIcon =
     hud.item === 'Kalkan'
@@ -222,7 +228,13 @@ export function Race({
         </div>
         <small>
           Enerji {hud.energy} <kbd>Shift</kbd> Nitro{' '}
-          {hud.boost ? 'aktif' : hud.wait ? hud.wait + ' sn' : '−15'}
+          {hud.boost
+            ? 'aktif'
+            : hud.wait
+              ? hud.wait + ' sn'
+              : stock?.nitros
+                ? 'stoktan'
+                : '−15'}
         </small>
       </div>
       <div className="power">
@@ -230,6 +242,19 @@ export function Race({
           <Icon name={itemIcon} size={28} />
           {hud.item || 'Kutu bekleniyor'} <kbd>F</kbd>
         </div>
+        {stock ? (
+          <section className="mkr-stock" aria-label="Satın alınan ekipman">
+            {stockLabels.map(([key, button, name]) => (
+              <span key={key} data-empty={!stock[key]}>
+                <kbd>{button}</kbd> {name} <strong>{stock[key]}</strong>
+              </span>
+            ))}
+          </section>
+        ) : (
+          hud.ms < 0 && (
+            <small className="mkr-legacy">MKR onayı yok · Standart araç</small>
+          )
+        )}
         {hud.shield && <b>Kalkan aktif</b>}
         <small>
           H Korna · L Selektör · Space Drift {!link.network && '· R Son kapı'}

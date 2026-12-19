@@ -1,4 +1,5 @@
 import type { BikeState } from '../lib/BikeController';
+import { stockFrom, itemForKey } from './strategy/stock.ts';
 import { modifiers, validStrategy } from './strategy/model.ts';
 import { topSpeed, tuneForRace } from '../lib/drivePhysics.ts';
 import { traps, type Layout, type Session } from './adapter.ts';
@@ -16,9 +17,11 @@ export function networkSession(
   listen: (fn: (p: Packet) => void) => () => void,
 ): Session {
   const strategy = layout.strategies?.[id];
+  const confirmed = validStrategy(strategy) ? strategy : undefined;
+  let stock = stockFrom(confirmed);
   const clearTuning = tuneForRace(
     s,
-    validStrategy(strategy) ? modifiers(strategy) : undefined,
+    confirmed ? modifiers(confirmed) : undefined,
   );
   const available = boxes.map(() => 0);
   const progress = new Map<
@@ -51,6 +54,15 @@ export function networkSession(
     if (p.type === 'race:box') available[p.boxId] = p.respawnsAtMs + offset;
     if (p.type === 'race:inventory' && p.playerId === id) {
       if (inventory?.item && !p.item) used++;
+      // Older packets carry only box and energy changes. Never debit on keydown.
+      const next = stockFrom('stock' in p ? p.stock : undefined);
+      if (next) {
+        if (stock) {
+          for (const key of ['bombs', 'shields', 'nitros'] as const)
+            used += Math.max(0, stock[key] - next[key]);
+        }
+        stock = next;
+      }
       inventory = p;
     }
     if (
@@ -81,11 +93,7 @@ export function networkSession(
       kind: traps[t.trapType].name,
     })),
     key(code) {
-      const itemId = code.startsWith('Shift')
-        ? 'nitro'
-        : code === 'KeyF'
-          ? inventory?.item?.itemId
-          : null;
+      const itemId = itemForKey(code, stock, inventory?.item?.itemId);
       if (itemId) send('use', { itemId });
     },
     move(_, now) {
@@ -104,6 +112,7 @@ export function networkSession(
       });
     },
     read: (now) => ({
+      stock,
       item: inventory?.item ? names[inventory.item.kind] : '',
       energy: inventory?.energy ?? layout.balances[id],
       shield: !!inventory?.shield,

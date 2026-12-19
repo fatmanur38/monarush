@@ -1,4 +1,4 @@
-import type { StrategyV1 } from './strategy/model';
+import type { StrategyV1, Stock } from './strategy/model';
 export type { StrategyV1 } from './strategy/model';
 import type { Pos } from './track';
 import type { BikeState } from '../lib/BikeController';
@@ -33,6 +33,7 @@ export interface Kit {
   traps: (Pos & { kind: string; active: boolean })[];
   off: () => void;
   read: (now: number) => {
+    stock?: Stock;
     item: string;
     energy: number;
     shield: boolean;
