@@ -39,7 +39,7 @@ Prova geçici Anvil üzerinde çalışır. Yerel cüzdan kontrolleri için 10143
 
 ## Monad Testnet dağıtımı
 
-Test MON bakiyesi bulunan, diğer agentların kullanmadığı bağımsız test hesabını yalnızca yerel CLI ortamına `BILLBOARD_TEST_KEY` olarak tanımla. `BILLBOARD_RECIPIENT` gelir alacak açık adrestir. Bu adrese erişimi önceden doğrula. Anahtarı tarayıcıya, kaynak koduna ya da VITE değişkenlerine ekleme. Yarış cüzdanları aynı ortamda tanımlıysa araç eşleşen hesabı reddeder. Diğer işlemlerde kullanılan hesapları otomatik keşfedemez.
+Test MON bakiyesi bulunan, diğer agentların kullanmadığı bağımsız test hesabını yalnızca yerel CLI ortamına `BILLBOARD_TEST_KEY` olarak tanımla. `BILLBOARD_RECIPIENT` gelir alacak açık adrestir. Bu adrese erişimi önceden doğrula. Anahtarı tarayıcıya, kaynak koduna ya da VITE değişkenlerine ekleme. Her iki yarış cüzdanını da aynı yerel dosyada tanımla. Araç eksik hesapları ve reklam hesabıyla eşleşen yarış hesaplarını reddeder. Diğer işlemlerde kullanılan hesapları otomatik keşfedemez.
 
 ```sh
 cd contracts

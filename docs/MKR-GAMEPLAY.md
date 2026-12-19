@@ -25,7 +25,7 @@ Her turda sürücü 200 MKR ile başlar. BALANCED ilk seçimdir ve 200 MKR harca
 
 ## Codex 2 ile entegrasyon
 
-`feat/mkr-contracts` dalındaki V2 sunucusu, protokol, ağ, tur ve kontrat değişiklikleri birlikte dağıtılmalı. Eski tur özeti yalnızca sabotajı bağlar. V2 özeti on strateji alanını da bağlar. Sunucu satın alma sınırlarını, bütçeyi ve konumları bağımsız doğrular. `layout.balances` enerji, `layout.mkrBalances` harcanmamış MKR içindir. Sabotajın 25/20/30 MKR fiyatları önceki 10/15/20 enerji değerlerinden ayrıdır.
+V2 sunucusu, protokol, ağ, tur ve kontrat değişiklikleri birlikte dağıtılmalı. Eski tur özeti yalnızca sabotajı bağlar. V2 özeti on strateji alanını da bağlar. Sunucu satın alma sınırlarını, bütçeyi ve konumları bağımsız doğrular. `layout.balances` enerji, `layout.mkrBalances` harcanmamış MKR içindir. Sabotajın 25/20/30 MKR fiyatları önceki 10/15/20 enerji değerlerinden ayrıdır.
 
 Motor seviyeleri için istemci ve sunucu aynı 500, 540 ve 580 km/sa sınırlarını uygular. Turbo ivmeyi değiştirir.
 

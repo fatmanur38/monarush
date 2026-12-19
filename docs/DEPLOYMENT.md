@@ -17,6 +17,8 @@ Vercel tarayıcı paketini sunar. Oda belleği, yarış hakemliği ve araç konu
 
 ## Yerel ve Testnet ayarları
 
+[Üç kontratın dağıtım sırası ve ortam eşleştirmeleri](MONAD-LAUNCH.md)
+
 Yerelde `nvm use`, `npm ci --include=dev`, `npm --prefix contracts ci`, `npm run dev -- --host 0.0.0.0`. Aynı ağdaki iki tarayıcı da aynı bilgisayarın LAN adresini ve Vite portunu açmalı. Ayrı bir sunucu yoksa URL değişkenini boş bırak. Vite geliştirme sunucusunda ALLOWED_ORIGINS gerekiyorsa süreç ortamında tanımla.
 
 Monad Testnet için derlemede Vercel'e `VITE_MONAD_CONTRACT`, Render çalışma ortamına `MONAD_CONTRACT` olarak aynı doğrulanmış açık adresi gir. Render'dan arayüz de sunulacaksa orada da derleme değişkenini ayarla. İsteğe bağlı `MONAD_RPC_URL` sadece sunucuda kalır. Özel anahtar ve servis sırlarını tarayıcıya verme. Testnet hatasında otomatik mod geçişi yapılmaz.
