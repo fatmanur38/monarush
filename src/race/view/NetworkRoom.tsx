@@ -40,6 +40,7 @@ export function NetworkRoom({
     link.client.getSnapshot,
   );
   const { lobby, layout, results } = state;
+  const winningTime = results?.[0]?.elapsedMs;
   return (
     <div className="rush">
       {room.status !== 'online' ? (
@@ -66,12 +67,28 @@ export function NetworkRoom({
                   ? 'Süre doldu'
                   : 'FİNİŞ'}
             </h2>
-            {results.map((r, i) => (
-              <b key={r.playerId}>
-                {i + 1}. {link.names.get(r.playerId)} ·{' '}
-                {r.dnf ? 'DNF' : (r.elapsedMs! / 1000).toFixed(2) + ' s'}
-              </b>
-            ))}
+            <ol className="rushStandings" aria-label="Yarış sonuçları">
+              {results.map((r, i) => (
+                <li key={r.playerId} aria-current={r.playerId === link.id || undefined}>
+                  <strong>{r.dnf ? '—' : i + 1}</strong>
+                  <span>
+                    {link.names.get(r.playerId) || 'Yarışçı'}
+                    {r.playerId === link.id && ' (sen)'}
+                  </span>
+                  <div>
+                    {r.dnf || r.elapsedMs == null ? 'Bitiremedi' : (
+                      <>
+                        {(r.elapsedMs / 1000).toFixed(3)} sn
+                        <small>
+                          {i === 0 ? 'Kazanan' : winningTime != null &&
+                            '+' + ((r.elapsedMs - winningTime) / 1000).toFixed(3) + ' sn'}
+                        </small>
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
             <Transactions link={link} />
             {link.host ? (
               <button className="hot" onClick={() => link.send('rematch')}>
