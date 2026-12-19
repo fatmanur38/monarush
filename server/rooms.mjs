@@ -9,8 +9,33 @@ export function cleanState(s) {
   return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking};
 }
 
+function originList(value = '') {
+  const allowed = new Set();
+  for (const entry of value.split(',')) {
+    const text = entry.trim();
+    if (!text || text.includes('*')) continue;
+    try {
+      const url = new URL(text);
+      if (['http:', 'https:'].includes(url.protocol) &&
+          (text === url.origin || text === url.origin + '/')) allowed.add(url.origin);
+    } catch { /* Ignore malformed configuration without broadening access. */ }
+  }
+  return allowed;
+}
+
+function trusted(req, allowed) {
+  const { origin, host } = req.headers;
+  // Non-browser clients may omit Origin. Browsers always send a serialized origin.
+  if (origin === undefined) return true;
+  if (allowed.has(origin)) return true;
+  const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https' ||
+    process.env.RENDER === 'true';
+  return !!host && origin === (secure ? 'https://' : 'http://') + host;
+}
+
 /** One process owns its rooms. No coordinates are written to disk. */
 export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } = {}) {
+  const allowed=originList(process.env.ALLOWED_ORIGINS);
   const rooms=new Map();
   const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
   const send=(ws,message)=>{if(ws.readyState===WebSocket.OPEN && ws.bufferedAmount<32768)ws.send(JSON.stringify(message));};
@@ -19,10 +44,9 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
   function reject(ws,message){send(ws,{type:'error',message});ws.close(1008,'Room request rejected');}
   const upgrade=(req,socket,head)=>{
     if(req.url?.split('?')[0]!=='/multiplayer')return;
-    // The browser client always connects to its own host (including via HTTPS proxy).
-    if(req.headers.origin){
-      try {if(new URL(req.headers.origin).host!==req.headers.host){socket.destroy();return;}}
-      catch {socket.destroy();return;}
+    if(!trusted(req,allowed)){
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
     }
     wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
   };
