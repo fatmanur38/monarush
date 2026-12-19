@@ -1,6 +1,6 @@
-# Sivas v1 · WebSocket integration
+# Sivas v1 track · WebSocket integration with rulesVersion 2
 
-Connect to the same origin at `/multiplayer`. [race-examples.json](race-examples.json) contains full JSON messages keyed by the example names below. Send one value at a time, never the outer object. These are snapshots of different phases, not a replay script. IDs, signature, wallets, salt, transaction hashes and timestamps are illustrative. Never reuse the example salt. [layout.json](layout.json) is a separate four-seat fixture.
+The example files show legacy packets. See [V2 economy](../docs/MKR-CONTRACTS.md) for current fields. Connect to the same origin at `/multiplayer`. [race-examples.json](race-examples.json) contains full JSON messages keyed by the example names below. Send one value at a time, never the outer object. These are snapshots of different phases, not a replay script. IDs, signature, wallets, salt, transaction hashes and timestamps are illustrative. Never reuse the example salt. [layout.json](layout.json) is a separate four-seat fixture.
 
 ## Join and identity
 
@@ -19,32 +19,32 @@ The ordinary join, welcome and state messages have no race envelope. Every race:
 
 | Example | Direction | Contract |
 | --- | --- | --- |
-| lobby | server → room | race:lobby carries phase, mode, trackId, trackHash, challenge, players, deadline and serverNowMs. Testnet includes the public contract address in contract. wallet, createdHash and chainRoundId appear when known. Verify createdHash against the Created receipt and the configured address. Keep names from welcome/joined. First connected seat is host. |
+| lobby | server → room | race:lobby carries rulesVersion=2, phase, mode, trackId, trackHash, challenge, players, deadline and serverNowMs. Testnet includes the public contract address in contract. wallet, createdHash and chainRoundId appear when known. Verify createdHash against the Created receipt and the configured address. Keep names from welcome/joined. First connected seat is host. |
 | wallet | client → server | Testnet only. race:wallet sends the address and personal_sign signature over UTF-8 `MONARUSH <challenge> <welcome.id>` with single spaces. Wait for the wallet to appear in the seat list. |
 | ready | client → server | race:ready sets ready=true or false for the matching trackId. |
 | lockLocal, lockTestnet | host → server | race:lock requires 2–4 ready players. Testnet also requires all wallets and the createRound transaction hash. |
 | commit | client → server | Local race:commit sends only the digest in phase commit. |
-| reveal | client → server | Local race:reveal sends trapType, primarySlot, fallbackSlot and salt in phase reveal. |
+| reveal | client → server | Local race:reveal sends trapType, primarySlot, fallbackSlot, strategy and salt in phase reveal. |
 | resolved | client → server | Testnet race:resolved sends the resolve transaction hash in phase resolving. |
 | verificationFailed | server → room | race:verificationFailed identifies the requesting player. Show the error, check receipts, and retry with a fresh eventId only in the correct phase. Invalid requests can also be ignored. Wait for authoritative state. |
 
 Times are Unix milliseconds on the socket, including deadline (null without timer). Estimate server time from serverNowMs and elapsed monotonic time. Phases are lobby → commit → reveal → resolving → countdown → racing → finished. Cancellation can skip phases. Start no timer from a button click.
 
-**Local.** Commit lasts 20 s. Reveal lasts up to 10 s and resolves early when all active choices verify. Generate a random 32-byte salt locally. Hash the UTF-8 bytes of compact `JSON.stringify([roundId,trackHash,welcome.id,trapType,primarySlot,fallbackSlot,salt])` with SHA-256. Encode salt and digest as lowercase 0x-prefixed 64 hex digits. Keep salt private until reveal. Missing reveals are DNF. Fewer than two active reveals cancel the round.
+**Local.** Commit lasts 20 s. Reveal lasts up to 10 s and resolves early when all active choices verify. Generate a random 32-byte salt locally. Hash the UTF-8 bytes of compact `JSON.stringify([2,roundId,trackHash,welcome.id,engine,turbo,tires,armor,bombs,nitros,shields,trapType,primarySlot,fallbackSlot,salt])` with SHA-256. Reveal the ten integer fields as a nested strategy. Its last three fields must match the outer choice. A legacy local reveal without strategy uses the original digest `[roundId,trackHash,welcome.id,trapType,primarySlot,fallbackSlot,salt]` and buys only the trap. Encode salt and digest as lowercase 0x-prefixed 64 hex digits. Keep salt private until reveal. Missing reveals are DNF. Fewer than two active reveals cancel the round.
 
-**Testnet.** Follow the [wallet and receipt handoff](../contracts/README.md). Host sends createRound with lobby wallets in order, then lockTestnet. Socket roundId and contract chainRoundId are independent, including when either is zero. Verify the Created receipt, ordered participants, rules and track. Use the named export commitment from contracts/adapter.mjs and contract commit/reveal calls. Socket race:commit and race:reveal are ignored in testnet. Read commitments and revealedChoices from getRound. Lobby flags alone do not report on-chain progress. Contract deadlines are in seconds. Allow for finality and wallet delays. After reveal deadline, any participant can resolve and submit resolved within the 60 s verification window. Never synthesize a layout on failure.
+**Testnet.** Follow the [wallet and receipt handoff](../contracts/README.md). Host sends createRound with lobby wallets in order, then lockTestnet. Socket roundId and contract chainRoundId are independent, including when either is zero. Verify the Created receipt, ordered participants, rules and track. Use commitmentV2 and v2Abi from contracts/adapter.mjs with RaceRoomV2. Both ends require version 2. The contract reveal takes the entire StrategyV1 tuple. Socket race:commit and race:reveal are ignored in testnet. Read commitments and revealedChoices from getRound. Lobby flags alone do not report on-chain progress. Contract deadlines are in seconds. Allow for finality and wallet delays. After reveal deadline, any participant can resolve and submit resolved within the 60 s verification window. Never synthesize a layout on failure.
 
 ## Layout, driving and results
 
 | Example | Direction | Contract |
 | --- | --- | --- |
-| layoutLocal, layoutTestnet | server → room | race:layout includes mode, trackHash, placements, balances by socket ID and txHash (null locally). Testnet includes chainRoundId. Map chain seat indices to lobby IDs. |
+| layoutLocal, layoutTestnet | server → room | race:layout includes mode, trackHash, placements, strategies, mkrBalances, energy balances by socket ID and txHash (null locally). Testnet includes chainRoundId. Map chain seat indices to lobby IDs. |
 | ack | client → server | race:ack only after matching trackHash and mode. On testnet verify finalized Resolved receipt and read layout, energies, round and choices independently. Slot zero means no placement. All active players must ack within 15 s of layout. |
 | start | server → room | race:start gives startsAtMs and serverNowMs. Place cars at the start and freeze controls for the 3 s countdown. Lobby spawn positions can be too far back. |
 | pickup, box | client → server, server → room | race:pickup requests one boxId within 6 m with an empty inventory. First accepted pickup triggers race:box. Hide until respawnsAtMs (8 s). |
-| inventory | server → room | race:inventory carries playerId, item (null or itemId and kind), energy, shield and nitroAt (earliest paid nitro time). Track state by playerId. |
-| use, nitro | client → server | F sends race:use with the current itemId. Shift sends the literal itemId "nitro" (15 energy, 5 s cooldown). Both use and pickup require an accepted pose less than 500 ms old. |
-| effect | server → room | Apply race:effect once to targetId until endsAtMs. Kinds are mine, ice, barrier, bomb, nitro and absorbed. Shield absorbs one non-nitro hit. Box kinds are bomb (others within 20 m), shield and boost (free 2 s nitro). |
+| inventory | server → room | race:inventory carries playerId, stock (bombs, nitros, shields), item (null or itemId and kind), energy, shield and nitroAt (earliest paid nitro time). Track state by playerId. |
+| use, nitro | client → server | F sends race:use with the current itemId. Use "loadout:bomb" or "loadout:shield" for purchased stock. Shift sends "nitro" (one purchased nitro first, otherwise 15 energy, shared 5 s cooldown). Both use and pickup require an accepted pose less than 500 ms old. |
+| effect | server → room | Apply race:effect once to targetId until endsAtMs. Kinds are mine, ice, barrier, bomb, nitro and absorbed. Shield absorbs one non-nitro hit. Armor shortens negative effects by 25%. Box kinds are bomb (others within 20 m), shield and boost (free 2 s nitro). |
 | progress | server → room | race:progress gives playerId, nextGate and elapsedMs. Do not submit client progress or finish claims. |
 | finish | server → room | race:finish reason is complete, timeout (180 s) or cancelled. standings lists finishers by server arrival, then DNF entries. Disconnects during racing count as DNF. |
 | rematch | host → server | race:rematch uses the finished roundId. Clear choices, timers, inventory and wallet proofs. Wait for a new lobby with incremented roundId and fresh challenge. |
@@ -55,7 +55,7 @@ Times are Unix milliseconds on the socket, including deadline (null without time
 
 Gates 1–6 lie at 0, 50, 100, 150, 200 and 250 m. Box IDs 0–2 index boxes. slotId = 3 × (gateId − 1) + area, area 0–2 indexes offsets. Choose distinct primary and fallback integers 3–14. Start and finish are protected. Trap types 1 mine, 2 ice, 3 barrier cost 10, 15, 20 from 100 only on placement. Own traps apply too.
 
-**nextGate is the 1-based ID of the next required gate.** Initially 1. The first accepted racing pose counts gate 1 exactly once, on either side of the line, and emits 2. Spawn within 8 m of start and at most 5 m laterally. Movement credit starts at 5 m, accrues at 0.15 m/ms and caps at 45 m. Rejected poses consume no credit and never advance progress. Each subsequent forward crossing of the required gate within ±5 m emits 3, 4, 5, 6 and finally 7. **6 means approach the finish. Only 7 means finished.** A teleport to the last checkpoint can exceed movement credit. There is no server-side recovery message in v1.
+**nextGate is the 1-based ID of the next required gate.** Initially 1. The first accepted racing pose counts gate 1 exactly once, on either side of the line, and emits 2. Spawn within 8 m of start and at most 5 m laterally. Movement credit starts at 5 m, accrues at the verified speed limit divided by 1000 per ms and caps at 45 m. The limit in m/s is min(150, 500/3.6 + 3 × engine + (boost active ? 2 × turbo : 0)). Rejected poses consume no credit and never advance progress. Each subsequent forward crossing of the required gate within ±5 m emits 3, 4, 5, 6 and finally 7. **6 means approach the finish. Only 7 means finished.** A teleport to the last checkpoint can exceed movement credit. There is no server-side recovery message in v1.
 
 Testnet verification failures include the submitted txHash when valid and a reason.
 For retry (RPC, finality or busy) and roster changes, keep the proof for its ordered
