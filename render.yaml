@@ -2,7 +2,7 @@ services:
   - type: web
     name: monarush
     runtime: node
-    branch: feat/integration
+    branch: main
     plan: free
     buildCommand: npm ci --include=dev && npm --prefix contracts ci && npm run build
     startCommand: npm start
