@@ -1,0 +1,324 @@
+import { randomUUID, randomInt } from 'node:crypto'
+import track from './track.json' with { type: 'json' }
+import { solve, hash, valid, trackHash } from './chaos.mjs'
+
+const {
+  trackId,
+  gates,
+  boxes,
+  origin,
+  direction: [dx, dy],
+} = track
+const hex = (v) => typeof v === 'string' && /^0x[0-9a-f]{64}$/.test(v)
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+function project({ lng, lat }) {
+  const east =
+    (lng - origin[0]) * 111320 * Math.cos((origin[1] * Math.PI) / 180) -
+    track.startMeters[0]
+  const north = (lat - origin[1]) * 111320 - track.startMeters[1]
+  return { x: east * dx + north * dy, y: north * dx - east * dy }
+}
+
+export class Race {
+  constructor(players, send, now = Date.now) {
+    this.players = players
+    this.send = send
+    this.now = now
+    this.roundId = 0
+    this.reset()
+  }
+  reset() {
+    this.phase = 'lobby'
+    this.deadline = null
+    this.seats = new Map()
+    this.respawn = []
+    this.results = []
+    this.layout = null
+  }
+  join(id) {
+    this.seats.set(id, { id, ready: false, seen: new Set(), nextGate: 1 })
+    this.sync()
+  }
+  emit(type, data) {
+    this.send({
+      version: 1,
+      type: 'race:' + type,
+      roundId: this.roundId,
+      eventId: randomUUID(),
+      ...data,
+    })
+  }
+  sync() {
+    const players = Array.from(this.seats.values(), (p) => ({
+      id: p.id,
+      ready: p.ready,
+      committed: !!p.digest,
+      revealed: !!p.choice,
+      dnf: !!p.dnf,
+    }))
+    this.emit('lobby', {
+      phase: this.phase,
+      players,
+      trackId,
+      trackHash,
+      deadline: this.deadline,
+      serverNowMs: this.now(),
+    })
+  }
+  transition(phase, ms) {
+    this.phase = phase
+    this.deadline = ms ? this.now() + ms : null
+    this.sync()
+  }
+  active() {
+    return [...this.seats.values()].filter((p) => !p.dnf && !p.done)
+  }
+  finish(reason) {
+    this.transition('finished')
+    this.emit('finish', {
+      reason,
+      standings: [
+        ...this.results,
+        ...[...this.seats.values()]
+          .filter((p) => !p.done)
+          .map((p) => ({ playerId: p.id, dnf: true })),
+      ],
+    })
+  }
+  leave(id) {
+    const p = this.seats.get(id)
+    if (!p) return
+    if (this.phase === 'lobby') this.seats.delete(id)
+    else if (!p.done) p.dnf = true
+    this.sync()
+    if (this.phase === 'racing') {
+      if (!this.active().length) this.finish('complete')
+    } else if (
+      !['lobby', 'finished'].includes(this.phase) &&
+      this.active().length < 2
+    )
+      this.finish('cancelled')
+  }
+  tick() {
+    if (!this.deadline || this.now() < this.deadline) return
+    switch (this.phase) {
+      case 'commit':
+        this.transition('reveal', 10000)
+        break
+      case 'reveal':
+        this.resolve()
+        break
+      case 'countdown':
+        this.transition('racing', 180000)
+        break
+      case 'racing':
+        this.finish('timeout')
+        break
+      default:
+        this.finish('cancelled')
+    }
+  }
+  resolve() {
+    for (const p of this.seats.values()) if (!p.choice) p.dnf = true
+    if (this.active().length < 2) return this.finish('cancelled')
+    const choices = new Map(
+      [...this.seats.values()]
+        .filter((p) => p.choice)
+        .map((p) => [p.id, p.choice]),
+    )
+    this.layout = solve(this.roundId, [...this.seats.keys()], choices)
+    for (const p of this.active()) p.energy = this.layout.balances[p.id]
+    this.transition('resolving', 15000)
+    this.emit('layout', { ...this.layout, mode: 'local', txHash: null })
+  }
+  handle(id, m) {
+    this.tick()
+    const p = this.seats.get(id),
+      now = this.now()
+    if (
+      !p ||
+      m.version !== 1 ||
+      m.roundId !== this.roundId ||
+      typeof m.eventId !== 'string' ||
+      !m.eventId.length ||
+      m.eventId.length > 64 ||
+      p.seen.has(m.eventId) ||
+      p.seen.size >= 1024
+    )
+      return
+    p.seen.add(m.eventId)
+    const host = id === this.players.keys().next().value
+    if (this.phase === 'finished' && host && m.type === 'race:rematch') {
+      this.roundId++
+      this.reset()
+      for (const key of this.players.keys()) this.join(key)
+    } else if (this.phase === 'lobby') {
+      if (
+        m.type === 'race:ready' &&
+        m.trackId === trackId &&
+        typeof m.ready === 'boolean'
+      ) {
+        p.ready = m.ready
+        this.sync()
+      }
+      if (
+        m.type === 'race:lock' &&
+        host &&
+        this.seats.size >= 2 &&
+        this.active().every((s) => s.ready)
+      )
+        this.transition('commit', 20000)
+    } else if (p.dnf || p.done) return
+    else if (
+      this.phase === 'commit' &&
+      m.type === 'race:commit' &&
+      !p.digest &&
+      hex(m.digest)
+    ) {
+      p.digest = m.digest
+      this.sync()
+    } else if (
+      this.phase === 'reveal' &&
+      m.type === 'race:reveal' &&
+      !p.choice &&
+      valid(m) &&
+      hex(m.salt)
+    ) {
+      const { trapType, primarySlot, fallbackSlot, salt } = m
+      if (
+        hash([
+          this.roundId,
+          trackHash,
+          id,
+          trapType,
+          primarySlot,
+          fallbackSlot,
+          salt,
+        ]) !== p.digest
+      )
+        return
+      p.choice = { trapType, primarySlot, fallbackSlot }
+      this.sync()
+      if (this.active().every((s) => s.choice)) this.resolve()
+    } else if (
+      this.phase === 'resolving' &&
+      m.type === 'race:ack' &&
+      m.trackHash === trackHash
+    ) {
+      p.ack = true
+      if (this.active().every((s) => s.ack)) {
+        this.startsAtMs = now + 3000
+        this.transition('countdown', 3000)
+        this.emit('start', { startsAtMs: this.startsAtMs, serverNowMs: now })
+      }
+    } else if (this.phase === 'racing' && p.pos && now - p.at < 500) {
+      this.equipment(p, m, now)
+    }
+  }
+  inventory(p) {
+    this.emit('inventory', {
+      playerId: p.id,
+      item: p.item ?? null,
+      energy: p.energy,
+      shield: !!p.shield,
+      nitroAt: p.nitroAt ?? 0,
+    })
+  }
+  effect(actorId, target, effect, ms) {
+    if (target.shield && effect !== 'nitro') {
+      target.shield = false
+      effect = 'absorbed'
+      this.inventory(target)
+    }
+    this.emit('effect', {
+      actorId,
+      targetId: target.id,
+      effect,
+      endsAtMs: this.now() + ms,
+    })
+  }
+  equipment(p, m, now) {
+    const i = m.boxId
+    if (
+      m.type === 'race:pickup' &&
+      !p.item &&
+      Number.isInteger(i) &&
+      i >= 0 &&
+      i < boxes.length &&
+      !(this.respawn[i] > now) &&
+      distance(p.pos, { x: boxes[i], y: 0 }) <= 6
+    ) {
+      this.respawn[i] = now + 8000
+      p.item = {
+        itemId: randomUUID(),
+        kind: ['bomb', 'shield', 'boost'][randomInt(3)],
+      }
+      this.emit('box', {
+        boxId: i,
+        playerId: p.id,
+        respawnsAtMs: this.respawn[i],
+      })
+    } else if (m.type === 'race:use') {
+      if (m.itemId === 'nitro' && p.energy >= 15 && !(p.nitroAt > now)) {
+        p.energy -= 15
+        p.nitroAt = now + 5000
+        this.effect(p.id, p, 'nitro', 2000)
+      } else if (p.item && m.itemId === p.item.itemId) {
+        const { kind } = p.item
+        p.item = null
+        if (kind === 'shield') p.shield = true
+        if (kind === 'boost') this.effect(p.id, p, 'nitro', 2000)
+        if (kind === 'bomb')
+          for (const t of this.active()) {
+            if (t !== p && t.pos && distance(t.pos, p.pos) <= 20)
+              this.effect(p.id, t, 'bomb', 1500)
+          }
+      } else return
+    } else return
+    this.inventory(p)
+  }
+  pose(id, state) {
+    this.tick()
+    if (this.phase !== 'racing') return true
+    const p = this.seats.get(id)
+    if (!p || p.dnf || p.done) return false
+    const now = this.now(),
+      pos = project(state)
+    const prev = p.pos ?? { x: 0, y: 0 }
+    // Bounded distance credit absorbs packet jitter without a per-packet speed bonus.
+    const credit = Math.min(
+      45,
+      (p.credit ?? 5) + 0.15 * (now - (p.at ?? this.startsAtMs)),
+    )
+    const moved = distance(prev, pos)
+    if (moved > credit || (!p.pos && moved > 8)) return false
+    p.credit = credit - moved
+    p.at = now
+    p.pos = pos
+    const x = gates[p.nextGate - 1]
+    if (prev.x < x && pos.x >= x) {
+      const y = prev.y + ((pos.y - prev.y) * (x - prev.x)) / (pos.x - prev.x)
+      if (Math.abs(y) > 5) return true
+      for (const trap of this.layout.placements) {
+        if (
+          Math.floor(trap.slotId / 3) === p.nextGate - 1 &&
+          Math.abs(y - track.offsets[trap.slotId % 3]) <= 1.5
+        )
+          this.effect(
+            trap.playerId,
+            p,
+            ['', 'mine', 'ice', 'barrier'][trap.trapType],
+            1500,
+          )
+      }
+      const result = { playerId: id, elapsedMs: now - this.startsAtMs }
+      this.emit('progress', { ...result, nextGate: ++p.nextGate })
+      if (p.nextGate > gates.length) {
+        p.done = true
+        this.results.push(result)
+        if (!this.active().length) this.finish('complete')
+      }
+    }
+    return true
+  }
+}

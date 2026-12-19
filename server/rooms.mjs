@@ -1,3 +1,4 @@
+import { Race } from './race.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 
@@ -7,7 +8,7 @@ export function cleanState(s) {
   return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking};
 }
 
-/** One process owns its two-player rooms. No coordinates are written to disk. */
+/** One process owns its rooms. No coordinates are written to disk. */
 export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } = {}) {
   const rooms=new Map();
   const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
@@ -45,25 +46,32 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
           if(!state)return reject(ws,'Önce sürüşe başla.');
           if(rooms.size>=500)return reject(ws,'Sunucu dolu, biraz sonra tekrar dene.');
           do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
-          room={code,players:new Map(),spawn:state,emptySince:0};rooms.set(code,room);
+          room={code,players:new Map(),spawn:state,emptySince:0};if(message.race===true)room.race=new Race(room.players,m=>broadcast(room,m));
+          rooms.set(code,room);
         }else{
           if(!/^[A-F0-9]{8}$/.test(code) || !rooms.has(code))return reject(ws,'Oda bulunamadı veya süresi doldu. Yeni bir oda oluşturun.');
           room=rooms.get(code);
         }
-        if(room.players.size>=2)return reject(ws,'Bu oda dolu (2/2).');
+        const limit=room.race?4:2;
+        if(room.players.size>=limit)return reject(ws,'Bu oda dolu ('+limit+'/'+limit+').');
+        if(room.race && room.race.phase!=='lobby')return reject(ws,'Yarış kilitlendi.');
         const host=room.players.values().next().value;
         const spawn={...(host?.state??room.spawn),speed:0,wheelAngle:0,braking:false};
         // A short gap along the road keeps the two cars visible on arrival.
         if(host){
-          const separated={...spawn,lat:spawn.lat-8*Math.cos(spawn.heading)/111320,lng:spawn.lng-8*Math.sin(spawn.heading)/(111320*Math.cos(spawn.lat*Math.PI/180))};
+          const separated={...spawn,lat:spawn.lat-8*room.players.size*Math.cos(spawn.heading)/111320,lng:spawn.lng-8*room.players.size*Math.sin(spawn.heading)/(111320*Math.cos(spawn.lat*Math.PI/180))};
           if(cleanState(separated))Object.assign(spawn,separated);
         }
         player={id:randomUUID(),name,state:spawn,ws};
         room.emptySince=0;room.players.set(player.id,player);clearTimeout(joinTimeout);
         send(ws,{type:'welcome',room:code,id:player.id,spawn,players:[...room.players.values()].map(peer)});
         broadcast(room,{type:'joined',player:peer(player)},player);
+        room.race?.join(player.id);
+      }else if(player && typeof message.type==='string' && message.type.startsWith('race:')){
+        room.race?.handle(player.id,message);
       }else if(message.type==='state' && player){
         const state=cleanState(message.state);if(!state)return;
+        if(room.race && !room.race.pose(player.id,state))return;
         player.state=state;room.spawn=state;
         broadcast(room,{type:'state',id:player.id,state},player);
       }
@@ -72,12 +80,15 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
       clearTimeout(joinTimeout);
       if(!player)return;
       room.players.delete(player.id);broadcast(room,{type:'left',id:player.id});
-      if(!room.players.size)room.emptySince=Date.now();
+      room.race?.leave(player.id);
+      if(!room.players.size){room.emptySince=Date.now();room.race?.reset();}
     });
   });
+  const ticks=setInterval(()=>{for(const room of rooms.values())room.race?.tick();},100);
+  ticks.unref();
   const heartbeat=setInterval(()=>{
     for(const ws of wss.clients){if(!ws.alive){ws.terminate();continue;}ws.alive=false;ws.ping();}
     for(const [code,room] of rooms)if(room.emptySince && Date.now()-room.emptySince>roomTtlMs)rooms.delete(code);
   },heartbeatMs);heartbeat.unref();
-  return {rooms,close(){clearInterval(heartbeat);server.off('upgrade',upgrade);for(const ws of wss.clients)ws.terminate();wss.close();}};
+  return {rooms,close(){clearInterval(ticks);clearInterval(heartbeat);server.off('upgrade',upgrade);for(const ws of wss.clients)ws.terminate();wss.close();}};
 }
