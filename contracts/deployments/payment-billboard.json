@@ -1,0 +1,20 @@
+{
+  "chainId": 10143,
+  "action": "billboard",
+  "address": "0x50733b900801bf09efe41452005f58788d5b6b19",
+  "buyer": "0x5144d7AB3D78b950F569479d6b07869cDFbFDadc",
+  "wei": "5000000000000000",
+  "nonce": 4,
+  "started": 1797684020003,
+  "verified": true,
+  "hash": "0xdfa437c4ce7f03234c9722a5e2520790bedc3a221f0717a621f8e375df446422",
+  "explorer": "https://testnet.monadscan.com/tx/0xdfa437c4ce7f03234c9722a5e2520790bedc3a221f0717a621f8e375df446422",
+  "confirmedMs": 1416,
+  "blockNumber": "89510981",
+  "status": "success",
+  "gasUsed": "177924",
+  "billboardId": 1,
+  "creativeId": 2,
+  "startTime": 1797684020,
+  "endTime": 1797770420
+}
