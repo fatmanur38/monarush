@@ -6,6 +6,7 @@ import LocationSearch from './LocationSearch';
 
 interface Props {
   onSelect: (dest: Destination) => void;
+  onMapReady: (map: maplibregl.Map | null) => void;
 }
 
 type GeoStatus = 'idle' | 'asking' | 'denied' | 'unavailable';
@@ -28,7 +29,7 @@ function resolveName(map: maplibregl.Map, e: maplibregl.MapMouseEvent): string {
   return nearestCityName(lng, lat) ?? `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
 }
 
-export default function Globe({ onSelect }: Props) {
+export default function Globe({ onSelect, onMapReady }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onSelect);
   useEffect(() => { cb.current = onSelect; }, [onSelect]);
@@ -74,6 +75,7 @@ export default function Globe({ onSelect }: Props) {
     map.on('style.load', () => {
       map.resize();
       map.setProjection({ type: 'globe' });
+      onMapReady(map);
 
       const slowSpin = () => {
         if (map.isMoving()) return;
@@ -91,8 +93,8 @@ export default function Globe({ onSelect }: Props) {
       cb.current({ center: [lng, lat], name: resolveName(map, e) });
     });
 
-    return () => { clearInterval(spinTimer); map.remove(); };
-  }, []);
+    return () => { clearInterval(spinTimer); onMapReady(null); map.remove(); };
+  }, [onMapReady]);
 
   return (
     <div className="view">

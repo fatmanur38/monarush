@@ -1,5 +1,5 @@
 import type { Map as MlMap } from 'maplibre-gl';
-import { RIDE_PITCH, RIDE_ZOOM } from './style';
+import { RIDE_PITCH } from './style';
 import { RoadNetwork } from './roads';
 import { EngineSound } from './engineSound';
 
@@ -101,6 +101,10 @@ export class BikeController {
     if (this.paused) return;
     const s = this.state;
 
+    // A neighbouring tile can arrive first. Snapping to its roads would
+    // move the car away from the selected street before its tile is ready.
+    if (!this.snapped && !this.map.isSourceLoaded('openmaptiles')) return;
+
     // Keep a fresh local picture of the roads, and drop the car onto the nearest
     // one the first time road data is available.
     this.road.maybeRefresh(this.map, s.lng, s.lat);
@@ -165,7 +169,6 @@ export class BikeController {
       center: [lookLng, lookLat],
       bearing: headingDeg,
       pitch: RIDE_PITCH,
-      zoom: RIDE_ZOOM,
     });
   }
 }

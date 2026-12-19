@@ -1,8 +1,13 @@
 # 🌍 OpenWorld
 
-Spin a 3D globe, click **anywhere on Earth**, and drive a car through that
-location's real streets in third person — all from free, open map data with
-**no API keys**.
+Start on **Sivas Bulvarı in Kayseri**. Use **Konuma git** to switch to
+İstasyon Caddesi, Fuzuli Caddesi or Kocasinan Bulvarı. Choose **← Küre**
+to pick a location anywhere on Earth.
+
+The 3D view uses mapped building footprints with illustrated facades and
+roofs. In the Kayseri area, ground-level buildings tagged with the common
+5 m rendering height are shown at an estimated 13 m. Missing heights are
+estimated too. Streets without mapped footprints may have no 3D buildings.
 
 ![OpenWorld demo — globe to driving on real streets](assets/demo.gif)
 
@@ -25,6 +30,16 @@ location's real streets in third person — all from free, open map data with
 | `S` / `↓` | Brake / reverse |
 | `A` `D` / `← →` | Steer |
 | 🔊 | Toggle engine sound |
+| Harita / Uydu | Switch between the street map and satellite imagery on the globe or while driving |
+| 3D Binalar | Show or hide 3D buildings while driving |
+
+Satellite imagery and 3D buildings start enabled. Switching views keeps your
+car on the same OpenStreetMap road network. The satellite view uses
+[Esri World Imagery](https://www.arcgis.com/home/item.html?id=2a060171c43e44888911e0d89145fd0c)
+with OpenFreeMap building shapes. Resolution and coverage vary by location.
+The street map remains underneath while imagery loads. Check the imagery
+provider's [terms of use](https://www.esri.com/en-us/legal/terms/web-site-service)
+before deploying this local demo.
 
 ## Tech
 

@@ -13,12 +13,24 @@ export interface Destination {
   name: string;
 }
 
+export const KAYSERI_ROUTES: Destination[] = [
+  { name: 'Sivas Bulvarı', center: [35.504808, 38.726451] },
+  { name: 'İstasyon Caddesi', center: [35.486172, 38.724268] },
+  { name: 'Fuzuli Caddesi', center: [35.505919, 38.72997] },
+  { name: 'Kocasinan Bulvarı', center: [35.488696, 38.7325] },
+];
+
+export function inKayseri([lng, lat]: Destination['center']) {
+  return lng > 35.32 && lng < 35.65 && lat > 38.62 && lat < 38.83;
+}
+
 /**
  * Best-effort friendly name for an arbitrary point: the nearest curated city if
  * one is close enough (rough degree distance), otherwise null so the caller can
  * fall back to a coordinate label or a map-feature name.
  */
 export function nearestCityName(lng: number, lat: number, maxDeg = 1.2): string | null {
+  if (inKayseri([lng, lat])) return 'Kayseri';
   let best: City | null = null;
   let bestD = Infinity;
   for (const c of CITIES) {

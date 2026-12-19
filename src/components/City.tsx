@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import type { Destination } from '../cities';
+import { inKayseri, type Destination } from '../cities';
+import { setupBuildings } from '../lib/buildings';
 import { RIDE_PITCH, RIDE_ZOOM, STYLE_URL } from '../lib/style';
 import { BikeController, type BikeState } from '../lib/BikeController';
 import { AvatarLayer } from '../lib/avatarLayer';
@@ -11,9 +12,10 @@ interface Props {
   onBack: () => void;
   onSelect: (dest: Destination) => void;
   paused: boolean;
+  onMapReady: (map: maplibregl.Map | null) => void;
 }
 
-export default function City({ dest, onBack, onSelect, paused }: Props) {
+export default function City({ dest, onBack, onSelect, paused, onMapReady }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
   const [speed, setSpeed] = useState(0);
@@ -42,6 +44,7 @@ export default function City({ dest, onBack, onSelect, paused }: Props) {
       center: dest.center,
       zoom: RIDE_ZOOM,
       pitch: RIDE_PITCH,
+      maxPitch: 75,
       bearing: 0,
       attributionControl: { compact: true },
       // We drive the camera ourselves while driving.
@@ -52,6 +55,7 @@ export default function City({ dest, onBack, onSelect, paused }: Props) {
 
     map.on('style.load', () => {
       map.resize();
+      setupBuildings(map, inKayseri(dest.center));
       const controller2 = new BikeController(map, dest.center, (s: BikeState) => {
         setSpeed(Math.abs(s.speed));
       });
@@ -62,18 +66,20 @@ export default function City({ dest, onBack, onSelect, paused }: Props) {
       if (import.meta.env.DEV) (window as unknown as { __bike?: unknown }).__bike = controller2;
       controller2.start();
       map.addLayer(new AvatarLayer(controller2));
+      onMapReady(map);
       setReady(true);
     });
 
     return () => {
+      onMapReady(null);
       controller?.stop();
       controllerRef.current = null;
       map.remove();
     };
-  }, [dest]);
+  }, [dest, onMapReady]);
 
   return (
-    <div className="view">
+    <div className="view city">
       <div ref={ref} className="map" />
 
       <div className="top-right">
@@ -89,7 +95,7 @@ export default function City({ dest, onBack, onSelect, paused }: Props) {
       </div>
 
       <div className="hud hud-top">
-        <h2>{dest.name}</h2>
+        <h2>{inKayseri(dest.center) && !/kayseri/i.test(dest.name) && 'Kayseri · '}{dest.name}</h2>
         <p>Kia Rio · 06 DHF 54</p>
       </div>
       {searchOpen && <div className="destination-panel"><LocationSearch onSelect={place => { setSearchOpen(false); setReady(false); setSpeed(0); onSelect(place); }} /></div>}
@@ -97,9 +103,9 @@ export default function City({ dest, onBack, onSelect, paused }: Props) {
       {ready && (
         <div className="hud hud-bottom">
           <div className="controls">
-            <span><kbd>W</kbd> accelerate</span>
-            <span><kbd>S</kbd> brake</span>
-            <span><kbd>A</kbd>/<kbd>D</kbd> steer</span>
+            <span><kbd>W</kbd> Gaz</span>
+            <span><kbd>S</kbd> Fren</span>
+            <span><kbd>A</kbd>/<kbd>D</kbd> Yön</span>
           </div>
           <div className="speedo">{Math.round(speed * 3.6)} km/h</div>
         </div>

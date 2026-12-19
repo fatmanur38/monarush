@@ -86,6 +86,9 @@ export class AvatarLayer implements CustomLayerInterface {
     this.camera.projectionMatrix = mvp.multiply(model);
 
     this.renderer.resetState();
+    // A tall facade between the chase camera and the car can hide the player.
+    // The avatar is the final layer, so keep depth testing local to its mesh.
+    this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
     this.map.triggerRepaint();
   }
