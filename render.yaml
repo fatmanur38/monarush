@@ -2,6 +2,7 @@ services:
   - type: web
     name: monad-multiplayer
     runtime: node
+    branch: feat/kayseri-3d-uydu
     plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
