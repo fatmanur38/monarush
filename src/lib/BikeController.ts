@@ -1,59 +1,52 @@
+import { inCentre, type District } from './district';
 import type { Map as MlMap } from 'maplibre-gl';
-import { RIDE_PITCH } from './style';
+import { ChaseCamera } from './chaseCamera';
 import { RoadNetwork } from './roads';
 import { EngineSound } from './engineSound';
+import { drive, driftAngle, MAX_SPEED, slideAlongEdge, stopped, type Motion } from './drivePhysics';
 
-export interface BikeState {
+export interface BikeState extends Motion {
   lng: number;
   lat: number;
-  /** radians, clockwise from north */
-  heading: number;
-  /** metres / second along heading */
-  speed: number;
+  street?: string;
 }
 
-export const MAX_SPEED = 500 / 3.6; // m/s (500 km/h)
-const MAX_REVERSE = 6; // m/s
-const ACCEL = 18; // m/s^2
-const BRAKE = 22;
-const DRAG = 3.5;
-const TURN_RATE = 1.9; // rad/s at full lock (low speed)
 const M_PER_DEG_LAT = 111_320;
-const LOOK_AHEAD_M = 16; // keep the car in the lower third of the screen
-
 const mPerDegLng = (lat: number) => M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
+const STEP = 1 / 120;
+const DRIVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'r', 'q', 'e', 'c', 'v']);
 
-/**
- * Owns the car's state + physics, listens to the keyboard, keeps the car on the
- * road network, drives the engine sound, and follows it with the camera each
- * animation frame.
- */
 export class BikeController {
   state: BikeState;
   private keys = new Set<string>();
   private raf = 0;
   private last = 0;
+  private elapsed = 0;
+  private camera: ChaseCamera;
+  private cameraHeading = 0;
   private map: MlMap;
   private onMove?: (s: BikeState) => void;
-  private road = new RoadNetwork();
+  private road: RoadNetwork;
   private engine = new EngineSound();
   private snapped = false;
+  private landmark?: [number,number];
   private paused = false;
 
   setPaused(paused: boolean) {
     this.paused = paused;
-    this.keys.clear();
-    this.state.speed = 0;
-    this.engine.update(0, false);
+    this.camera.setPaused(paused);
+    if (paused) this.halt();
   }
 
-  constructor(map: MlMap, start: [number, number], onMove?: (s: BikeState) => void) {
+  constructor(map: MlMap, start: [number, number], onMove?: (s: BikeState) => void, district?: District, landmark?: [number,number]) {
+    this.landmark = landmark;
+    this.road = new RoadNetwork(district);
     this.map = map;
+    this.camera = new ChaseCamera(map);
     this.onMove = onMove;
-    this.state = { lng: start[0], lat: start[1], heading: 0, speed: 0 };
+    this.state = { lng: start[0], lat: start[1], ...stopped() };
   }
 
-  /** Mute / unmute the engine sound (unmuting also starts the audio). */
   setSoundEnabled(on: boolean) {
     this.engine.setEnabled(on);
   }
@@ -61,6 +54,7 @@ export class BikeController {
   start() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.halt);
     this.last = performance.now();
     this.loop(this.last);
   }
@@ -68,17 +62,54 @@ export class BikeController {
   stop() {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.halt);
     cancelAnimationFrame(this.raf);
     this.keys.clear();
+    this.camera.dispose();
     this.engine.stop();
   }
 
+  private halt = () => {
+    this.keys.clear();
+    this.elapsed = 0;
+    Object.assign(this.state, stopped(this.state.heading));
+    this.map.triggerRepaint();
+    this.engine.update(0, false);
+    this.onMove?.(this.state);
+  };
+
+  private alignToRoad() {
+    const s = this.state;
+    const snap = this.road.snap(s.lng, s.lat);
+    if (!snap) return;
+    // Keep the closer of the two road directions on manual recovery.
+    if (this.snapped && Math.cos(s.heading - snap.heading) < 0) snap.heading += Math.PI;
+    Object.assign(s, snap);
+    this.cameraHeading = s.heading;
+    this.snapped = true;
+    this.camera.reset();
+    if (this.landmark) {
+      const [lng,lat] = this.landmark;
+      this.camera.lookTowards(Math.atan2((lng-s.lng)*mPerDegLng(s.lat),(lat-s.lat)*M_PER_DEG_LAT)-s.heading);
+      this.landmark = undefined;
+    }
+  }
+
   private onKeyDown = (e: KeyboardEvent) => {
-    if (this.paused || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (this.paused || e.ctrlKey || e.metaKey || e.altKey ||
+      e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     const k = e.key.toLowerCase();
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (!DRIVE_KEYS.has(k)) return;
+    e.preventDefault();
+    if (k === 'v') return this.camera.reset();
+    if (k === 'r') {
+      if (!e.repeat && this.snapped) {
+        this.halt();
+        this.alignToRoad();
+      }
+      return;
+    }
     this.keys.add(k);
-    // Audio can only start from a user gesture.
     if (this.has('w', 'arrowup', 's', 'arrowdown')) this.engine.ensureStarted();
   };
 
@@ -91,84 +122,50 @@ export class BikeController {
   }
 
   private loop = (now: number) => {
-    const dt = Math.min((now - this.last) / 1000, 0.05);
+    const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
-    this.step(dt);
+    if (!this.paused) this.step(dt);
     this.raf = requestAnimationFrame(this.loop);
   };
 
   private step(dt: number) {
-    if (this.paused) return;
     const s = this.state;
-
-    // A neighbouring tile can arrive first. Snapping to its roads would
-    // move the car away from the selected street before its tile is ready.
-    if (!this.snapped && !this.map.isSourceLoaded('openmaptiles')) return;
-
-    // Keep a fresh local picture of the roads, and drop the car onto the nearest
-    // one the first time road data is available.
+    // A neighbouring tile can arrive before the selected street's tile.
+    if (!this.snapped && !(this.road.local && inCentre(s.lng,s.lat)) && !this.map.isSourceLoaded('openmaptiles')) return;
     this.road.maybeRefresh(this.map, s.lng, s.lat);
-    if (!this.snapped && this.road.hasData()) {
-      const snap = this.road.snap(s.lng, s.lat);
-      if (snap) {
-        s.lng = snap.lng;
-        s.lat = snap.lat;
-        s.heading = snap.heading;
-        this.snapped = true;
+    if (!this.snapped) this.alignToRoad();
+
+    const input = {
+      throttle: this.has('w', 'arrowup'),
+      brake: this.has('s', 'arrowdown'),
+      steer: Number(this.has('d', 'arrowright')) - Number(this.has('a', 'arrowleft')),
+      handbrake: this.has(' '),
+    };
+    const mLng = mPerDegLng(s.lat);
+    const { braking, wheelAngle } = s;
+    this.elapsed += dt;
+    while (this.elapsed >= STEP) {
+      this.elapsed -= STEP;
+      drive(s, input, STEP);
+      if (!s.speed) continue;
+      const course = s.heading - s.slip;
+      s.lat += s.speed * STEP * Math.cos(course) / M_PER_DEG_LAT;
+      s.lng += s.speed * STEP * Math.sin(course) / mLng;
+      const edge = this.road.edge(s.lng, s.lat);
+      if (edge) {
+        s.lat = edge.lat;
+        s.lng = edge.lng;
+        slideAlongEdge(s, edge.nx, edge.ny, STEP);
       }
     }
 
-    // Longitudinal: accelerate / brake / coast.
-    const fwd = this.has('w', 'arrowup');
-    const back = this.has('s', 'arrowdown');
-    if (fwd) s.speed += ACCEL * dt;
-    else if (back) s.speed -= BRAKE * dt;
-    else {
-      const drag = DRAG * dt;
-      s.speed = s.speed > 0 ? Math.max(0, s.speed - drag) : Math.min(0, s.speed + drag);
-    }
-    s.speed = Math.max(-MAX_REVERSE, Math.min(MAX_SPEED, s.speed));
-
-    // Steering only bites while moving; reverse inverts it. Turning tightens at
-    // low speed and eases off at high speed so it stays controllable.
-    const steer = (this.has('d', 'arrowright') ? 1 : 0) - (this.has('a', 'arrowleft') ? 1 : 0);
-    if (steer !== 0 && Math.abs(s.speed) > 0.05) {
-      const frac = Math.abs(s.speed) / MAX_SPEED;
-      const grip = Math.min(1, Math.abs(s.speed) / 3);
-      const rate = TURN_RATE * (1 - 0.55 * frac);
-      s.heading += steer * rate * grip * Math.sign(s.speed) * dt;
-    }
-
-    // Integrate along heading — but only commit the move if it stays on a road.
-    if (s.speed !== 0) {
-      const dist = s.speed * dt;
-      const nlat = s.lat + (dist * Math.cos(s.heading)) / M_PER_DEG_LAT;
-      const nlng = s.lng + (dist * Math.sin(s.heading)) / mPerDegLng(s.lat);
-      if (this.road.isOnRoad(nlng, nlat)) {
-        s.lat = nlat;
-        s.lng = nlng;
-      } else {
-        // Hit the kerb — bleed off speed and hold position.
-        s.speed *= 0.2;
-      }
-    }
-
-    this.engine.update(Math.abs(s.speed) / MAX_SPEED, fwd);
-    this.follow();
+    if (braking !== s.braking || Math.abs(wheelAngle - s.wheelAngle) > 0.0001) this.map.triggerRepaint();
+    this.engine.update(Math.abs(s.speed) / MAX_SPEED, input.throttle, driftAngle(s) / 45);
+    // Follow the path through a drift so the player sees the rear swing out.
+    const delta = s.heading - 0.8 * s.slip - this.cameraHeading;
+    this.cameraHeading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-9 * dt));
+    s.street = this.road.streetAt(s.lng,s.lat,s.heading);
+    this.camera.follow(s.lng, s.lat, this.cameraHeading, s.speed, this.keys, dt);
     this.onMove?.(s);
-  }
-
-  /** Centre the camera slightly ahead of the car, bearing aligned to heading. */
-  private follow() {
-    const s = this.state;
-    const headingDeg = (s.heading * 180) / Math.PI;
-    const lookLat = s.lat + (LOOK_AHEAD_M * Math.cos(s.heading)) / M_PER_DEG_LAT;
-    const lookLng = s.lng + (LOOK_AHEAD_M * Math.sin(s.heading)) / mPerDegLng(s.lat);
-
-    this.map.jumpTo({
-      center: [lookLng, lookLat],
-      bearing: headingDeg,
-      pitch: RIDE_PITCH,
-    });
   }
 }

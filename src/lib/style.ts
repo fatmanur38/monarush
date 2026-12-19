@@ -8,7 +8,5 @@
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 /** Camera used while riding around a city, third-person behind the avatar. */
-export const RIDE_ZOOM = 20.2;
-// A wider view keeps the surroundings legible when enlarging aerial tiles.
-export const SATELLITE_ZOOM = 19.55;
-export const RIDE_PITCH = 65;
+export const RIDE_ZOOM = 21.92;
+export const RIDE_PITCH = 76;

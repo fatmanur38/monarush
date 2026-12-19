@@ -1,3 +1,4 @@
+import { closest, inCentre, localXY, roadSegments, type District, type Segment } from './district.ts';
 import type { Map as MlMap } from 'maplibre-gl';
 
 /**
@@ -30,6 +31,8 @@ const HALF_WIDTH: Record<string, number> = {
 const M_PER_DEG_LAT = 111_320;
 /** Re-query the vector tiles once the car has moved this far from the last query. */
 const REFRESH_DIST = 25;
+// A 100 ms frame at 500 km/h can travel another 14 m before the next query.
+const CONTACT_RADIUS = REFRESH_DIST + 14 + 1.4;
 
 interface Seg {
   ax: number;
@@ -37,6 +40,8 @@ interface Seg {
   bx: number;
   by: number;
   half: number;
+  lane?: number;
+  name?: string;
 }
 
 function ptSegPoint(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
@@ -57,25 +62,17 @@ function ptSegPoint(px: number, py: number, ax: number, ay: number, bx: number, 
  * area we care about.
  */
 export class RoadNetwork {
+  readonly local?: Segment[];
+  constructor(data?: District) {
+    if (data) this.local = roadSegments(data).filter((s) => !s.track && !s.foot);
+  }
   private segs: Seg[] = [];
+  private nearby: Seg[] = [];
   private originLng = 0;
   private originLat = 0;
   private mLng = M_PER_DEG_LAT;
   private mLat = M_PER_DEG_LAT;
-  private refLng = NaN;
-  private refLat = NaN;
   private srcId: string | null = null;
-
-  hasData() {
-    return this.segs.length > 0;
-  }
-
-  private setOrigin(lng: number, lat: number) {
-    this.originLng = lng;
-    this.originLat = lat;
-    this.mLat = M_PER_DEG_LAT;
-    this.mLng = M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
-  }
 
   private lx(lng: number) {
     return (lng - this.originLng) * this.mLng;
@@ -86,14 +83,34 @@ export class RoadNetwork {
 
   /** Re-query roads if the car has wandered far from the last refresh point. */
   maybeRefresh(map: MlMap, lng: number, lat: number) {
-    const far =
-      Number.isNaN(this.refLng) ||
-      Math.hypot((lng - this.refLng) * this.mLng, (lat - this.refLat) * this.mLat) > REFRESH_DIST;
+    const far = Math.hypot((lng - this.originLng) * this.mLng, (lat - this.originLat) * this.mLat) > REFRESH_DIST;
     if (!far && this.segs.length) return;
     this.refresh(map, lng, lat);
   }
 
   refresh(map: MlMap, lng: number, lat: number) {
+    if (this.local && inCentre(lng, lat)) {
+      const [x, y] = localXY(lng, lat);
+      const local: Seg[] = [];
+      for (const s of this.local) {
+        if (closest(x, y, s.a, s.b) > 100) continue;
+        // Use the same width as the asphalt. Allow the tyres to touch
+        // the kerb but keep most of the car inside the road.
+        local.push({
+          ax: s.a[0] - x,
+          ay: s.a[1] - y,
+          bx: s.b[0] - x,
+          by: s.b[1] - y,
+          name: s.name,
+          half: s.half - 0.6,
+          lane: s.count % 2 ? 0 : s.half / s.count,
+        });
+      }
+      if (local.length) {
+        this.commit(local, lng, lat);
+        return;
+      }
+    }
     if (!this.srcId) {
       const sources = map.getStyle()?.sources ?? {};
       this.srcId =
@@ -108,49 +125,87 @@ export class RoadNetwork {
     } catch {
       return;
     }
-    this.refLng = lng;
-    this.refLat = lat;
     if (!feats || !feats.length) return; // tiles not loaded yet — keep any prior segments
 
-    this.setOrigin(lng, lat);
+    const mLng = M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
     const segs: Seg[] = [];
     for (const f of feats) {
       const cls = f.properties?.class as string | undefined;
       const half = cls ? HALF_WIDTH[cls] : undefined;
       if (!half) continue;
       const g = f.geometry;
-      const lines =
-        g.type === 'LineString'
-          ? [g.coordinates]
-          : g.type === 'MultiLineString'
-            ? g.coordinates
-            : [];
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
       for (const line of lines) {
         for (let i = 0; i + 1 < line.length; i++) {
           const a = line[i];
           const b = line[i + 1];
-          segs.push({ ax: this.lx(a[0]), ay: this.ly(a[1]), bx: this.lx(b[0]), by: this.ly(b[1]), half });
+          const ax = (a[0] - lng) * mLng,
+            ay = (a[1] - lat) * M_PER_DEG_LAT;
+          const bx = (b[0] - lng) * mLng,
+            by = (b[1] - lat) * M_PER_DEG_LAT;
+          if (ax !== bx || ay !== by) segs.push({ ax, ay, bx, by, half: half + 1.4 });
         }
       }
     }
-    if (segs.length) this.segs = segs;
+    if (!segs.length) return;
+    this.commit(segs, lng, lat);
   }
 
-  /** True if the point lies within the corridor of some drivable road. */
-  isOnRoad(lng: number, lat: number, carHalf = 1.4) {
-    if (!this.segs.length) return true; // unknown → don't trap the car
-    const px = this.lx(lng);
-    const py = this.ly(lat);
-    let best = Infinity;
-    let bestHalf = 0;
-    for (const s of this.segs) {
-      const d = ptSegPoint(px, py, s.ax, s.ay, s.bx, s.by).d;
-      if (d < best) {
-        best = d;
-        bestHalf = s.half;
+  private commit(segs: Seg[], lng: number, lat: number) {
+    this.originLng = lng;
+    this.originLat = lat;
+    this.mLng = M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
+    this.segs = segs;
+    this.nearby = segs.filter(({ ax, ay, bx, by, half }) => {
+      const range = CONTACT_RADIUS + half;
+      return (
+        Math.min(ax, bx) <= range &&
+        Math.max(ax, bx) >= -range &&
+        Math.min(ay, by) <= range &&
+        Math.max(ay, by) >= -range
+      );
+    });
+  }
+
+  /** Clip to the union of road corridors. Return the outward unit normal
+   * for sliding contact, including the rounded ends of cul-de-sacs. */
+  edge(lng: number, lat: number) {
+    const px = this.lx(lng),
+      py = this.ly(lat);
+    let overshoot = Infinity;
+    let nx = 0,
+      ny = 0;
+    for (const s of this.nearby) {
+      const r = ptSegPoint(px, py, s.ax, s.ay, s.bx, s.by);
+      const outside = r.d - s.half;
+      if (outside <= 0) return null;
+      if (outside < overshoot) {
+        overshoot = outside;
+        nx = (px - r.x) / r.d;
+        ny = (py - r.y) / r.d;
       }
     }
-    return best <= bestHalf + carHalf;
+    if (!Number.isFinite(overshoot)) return null;
+    return { lng: lng - (nx * overshoot) / this.mLng, lat: lat - (ny * overshoot) / this.mLat, nx, ny };
+  }
+
+  streetAt(lng: number, lat: number, heading: number) {
+    const px = this.lx(lng),
+      py = this.ly(lat);
+    let best = Infinity,
+      name = '';
+    for (const s of this.nearby) {
+      if (!s.name) continue;
+      const { d } = ptSegPoint(px, py, s.ax, s.ay, s.bx, s.by);
+      if (d > s.half + 0.7) continue;
+      const angle = Math.atan2(s.bx - s.ax, s.by - s.ay);
+      const score = d + 4 * Math.abs(Math.sin(heading - angle));
+      if (score < best) {
+        best = score;
+        name = s.name;
+      }
+    }
+    return name;
   }
 
   /** Nearest point on the network + the road's bearing there (heading, radians
@@ -173,10 +228,12 @@ export class RoadNetwork {
       }
     }
     if (!seg) return null;
+    const heading = Math.atan2(seg.bx - seg.ax, seg.by - seg.ay);
+    const lane = seg.lane ?? 0;
     return {
-      lng: this.originLng + bx / this.mLng,
-      lat: this.originLat + by / this.mLat,
-      heading: Math.atan2(seg.bx - seg.ax, seg.by - seg.ay),
+      lng: this.originLng + (bx + lane * Math.cos(heading)) / this.mLng,
+      lat: this.originLat + (by - lane * Math.sin(heading)) / this.mLat,
+      heading,
     };
   }
 }

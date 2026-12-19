@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { nearestCityName, type Destination } from '../cities';
+import { inKayseri, nearestCityName, type Destination } from '../cities';
 import { STYLE_URL } from '../lib/style';
 import LocationSearch from './LocationSearch';
 
@@ -34,6 +34,7 @@ export default function Globe({ onSelect, onMapReady }: Props) {
   const cb = useRef(onSelect);
   useEffect(() => { cb.current = onSelect; }, [onSelect]);
   const [geo, setGeo] = useState<GeoStatus>('idle');
+  const [collapsed, setCollapsed] = useState(false);
 
   const useMyLocation = () => {
     if (!('geolocation' in navigator)) {
@@ -78,7 +79,7 @@ export default function Globe({ onSelect, onMapReady }: Props) {
       onMapReady(map);
 
       const slowSpin = () => {
-        if (map.isMoving()) return;
+        if (map.isMoving() || map.getZoom() > 3) return;
         const c = map.getCenter();
         map.easeTo({ center: [c.lng + 0.4, c.lat], duration: 1000, easing: (t) => t });
       };
@@ -87,6 +88,10 @@ export default function Globe({ onSelect, onMapReady }: Props) {
     });
 
     map.getCanvas().style.cursor = 'crosshair';
+
+    map.on('zoomend', () => {
+      setCollapsed(map.getZoom() >= 11 && inKayseri(map.getCenter().toArray()));
+    });
 
     map.on('click', (e) => {
       const { lng, lat } = e.lngLat;
@@ -103,7 +108,11 @@ export default function Globe({ onSelect, onMapReady }: Props) {
         <h1>🌍 OpenWorld</h1>
         <p>Küreyi döndür · Yakınlaş · Bir noktaya tıkla ve sür</p>
       </div>
-      <div className="destination-panel"><LocationSearch onSelect={onSelect} /></div>
+      <div className="destination-panel">
+        {collapsed
+          ? <button className="back-btn" onClick={() => setCollapsed(false)}>Konuma git</button>
+          : <LocationSearch onSelect={onSelect} />}
+      </div>
 
       <button className="locate-btn" onClick={useMyLocation} disabled={geo === 'asking'}>
         {geo === 'asking'

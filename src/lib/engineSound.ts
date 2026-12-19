@@ -16,6 +16,7 @@ export class EngineSound {
   private src: AudioBufferSourceNode | null = null;
   private gain: GainNode | null = null;
   private filter: BiquadFilterNode | null = null;
+  private tyreGain: GainNode | null = null;
   private enabled = true;
   private lastRpm = 0.28;
 
@@ -76,6 +77,22 @@ export class EngineSound {
       gain.connect(ctx.destination);
       src.start();
 
+      // Narrow-band tyre noise, faded in only while the car is sliding.
+      const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      const tyres = ctx.createBufferSource();
+      tyres.buffer = noise;
+      tyres.loop = true;
+      const squeal = ctx.createBiquadFilter();
+      squeal.type = 'bandpass';
+      squeal.frequency.value = 1350;
+      squeal.Q.value = 8;
+      this.tyreGain = ctx.createGain();
+      this.tyreGain.gain.value = 0;
+      tyres.connect(squeal).connect(this.tyreGain).connect(ctx.destination);
+      tyres.start();
+
       this.ctx = ctx;
       this.src = src;
       this.gain = gain;
@@ -91,6 +108,7 @@ export class EngineSound {
     if (on) this.ensureStarted();
     if (!on && this.ctx && this.gain) {
       this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      this.tyreGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -106,7 +124,7 @@ export class EngineSound {
   private static readonly SHIFTS = [0, 0.16, 0.34, 0.52, 0.7, 0.88, 1.18];
 
   /** speedFrac 0..1 of top speed; throttle = accelerator held. */
-  update(speedFrac: number, throttle: boolean) {
+  update(speedFrac: number, throttle: boolean, slide = 0) {
     if (!this.ctx || !this.src || !this.gain || !this.filter) return;
     const f = Math.max(0, Math.min(1, speedFrac));
 
@@ -125,6 +143,7 @@ export class EngineSound {
     this.filter.frequency.setTargetAtTime(320 + rpm * 1500, now, 0.1);
     const vol = this.enabled ? (throttle ? 0.16 : 0.085) + rpm * 0.05 : 0;
     this.gain.gain.setTargetAtTime(vol, now, 0.1);
+    this.tyreGain?.gain.setTargetAtTime(this.enabled ? slide * 0.48 : 0, now, 0.05);
   }
 
   stop() {
@@ -135,6 +154,6 @@ export class EngineSound {
     } catch {
       // ignore
     }
-    this.ctx = this.src = this.gain = this.filter = null as never;
+    this.ctx = this.src = this.gain = this.tyreGain = this.filter = null;
   }
 }

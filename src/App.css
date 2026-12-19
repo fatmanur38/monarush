@@ -219,7 +219,7 @@ kbd {
 .garage-info p { color: #acb9c9; font-size: 13px; }
 .plate { display: inline-flex; align-items: center; gap: 14px; padding: 4px 16px 4px 4px; border: 2px solid #111; outline: 2px solid #aaa; border-radius: 5px; background: #fafaf2; color: #111; font: bold 27px ui-monospace, monospace; }
 .plate b { background: #174aaf; color: white; font: bold 11px Arial; padding: 17px 6px 4px; }
-.hud-top h2 { max-width: min(550px, calc(100vw - 360px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-top h2 { max-width: min(550px, calc(100vw - 425px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 740px) {
   .hud-top h2 { max-width: calc(100vw - 36px); font-size: 19px; }
   .hud-top p { max-width: 90vw; }
@@ -227,8 +227,13 @@ kbd {
   .top-right .back-btn { padding: 10px; font-size: 12px; }
   .garage-btn { bottom: 60px; right: 12px; font-size: 12px; }
   .locate-btn { bottom: 100px; white-space: nowrap; }
-  .hud-bottom { bottom: 60px; }
-  .controls { gap: 10px; padding: 8px 12px; font-size: 11px; }
+  .city .top-right { top: 80px; left: 10px; right: auto; gap: 5px; }
+  .city .top-right button { padding: 9px 8px; font-size: 12px; }
+  .hud-bottom { left: 10px; transform: none; align-items: flex-start; bottom: 60px; }
+  .controls { gap: 8px; padding: 6px 10px; font-size: 11px; }
+  .controls span { gap: 3px; }
+  .controls kbd { font-size: 10px; padding: 1px 4px; }
+  .speedo { font-size: 15px; }
   .garage-info { left: 18px; top: 80px; }
   .garage-info h2 { font-size: 24px; }
 }
@@ -276,13 +281,111 @@ kbd {
 .map-controls > button[aria-pressed="true"] { background: #221e20ed; color: #ffab88; border-color: #ff906a; }
 @media (max-width: 740px) {
   .map-controls { top: 83px; left: 18px; right: auto; }
-  .map-controls.driving { top: 130px; }
+  .map-controls.driving { top: 125px; }
   .map-controls button { padding: 7px 9px; font-size: 12px; }
   .destination-panel { top: 136px; max-height: calc(100dvh - 290px); }
   .city .destination-panel { top: 180px; max-height: calc(100dvh - 275px); }
 }
 @media (max-width: 440px) {
-  .hud-bottom { left: 12px; transform: none; align-items: flex-start; }
   .map-controls.driving { gap: 4px; left: 10px; }
   .map-controls.driving button { padding-inline: 7px; }
+}
+
+.scene-credit {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 4px 8px;
+  background: #0a0f1ac9;
+  border-radius: 6px;
+  font: 11px/1.4 system-ui, sans-serif;
+  text-decoration: none;
+  color: #fff;
+}
+.scene-credit:hover { text-decoration: underline; }
+@media (max-width: 740px) {
+  .map-controls.kayseri { gap: 4px; left: 10px; }
+  .map-controls.kayseri button { padding-inline: 6px; font-size: 11px; }
+  .map-controls.kayseri svg { display: none; }
+  .scene-credit { left: 0; right: auto; font-size: 10px; }
+  .view:has(+ .map-controls.kayseri) .destination-panel { top: 173px; max-height: calc(100dvh - 325px); }
+  .city:has(+ .map-controls.kayseri) .destination-panel { top: 216px; max-height: calc(100dvh - 318px); }
+}
+
+.drift-angle {
+  display: inline-block;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid #ffffff73;
+  color: #fff4b4;
+  font-style: italic;
+}
+.street-view {
+  width: min(360px, 92vw);
+  background: #111b2b;
+  color: white;
+  border: 1px solid #40516b;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 18px 56px #0007;
+}
+.street-view::backdrop { background: #06101b90; }
+.street-view h2 { font-size: 22px; margin: 0; }
+.street-view p { font-size: 14px; line-height: 1.5; color: #c5cfde; margin: 8px 0 16px; }
+.street-view h3 { font-size: 13px; margin: 22px 0 10px; color: #ffc0aa; }
+.street-view a {
+  display: block;
+  background: #263345;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+}
+.street-view a:first-of-type { background: #c34228; }
+.street-view a:hover { filter: brightness(1.2); }
+.street-view form { margin-top: 22px; text-align: right; }
+@media (max-width: 370px) {
+  .controls { gap: 5px; padding: 5px; font-size: 10px; }
+  .city .top-right button { padding-inline: 6px; font-size: 11px; }
+}
+
+.city canvas.maplibregl-canvas { cursor: grab; touch-action: none; }
+.city canvas.maplibregl-canvas:active { cursor: grabbing; }
+.look-controls {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 6px 14px;
+  background: #0a0f1aba;
+  border-radius: 18px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .look-controls { font-size: 10px; gap: 6px; padding: 6px; }
+  .look-controls kbd { padding: 1px 3px; }
+  .look-controls span:nth-child(5) { display: none; }
+}
+
+.tour-entry { pointer-events: auto; align-self: center; }
+.square-tour {
+  position: absolute; z-index: 12; bottom: 61px; left: 50%;
+  transform: translateX(-50%); background: #101927eb;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px; border: 1px solid #ffffff38; border-radius: 15px;
+  color: #fff; font-size: 14px; text-align: center;
+}
+.square-tour span { width: 198px; font-weight: 600; }
+.square-tour small { display: block; font-size: 11px; color: #cad6e3; margin-top: 3px; }
+.square-tour button { white-space: nowrap; }
+.square-tour button:last-child { background: #c34228; }
+@media (max-width: 580px) {
+  .square-tour { width: calc(100% - 38px); bottom: 96px; gap: 4px; font-size: 12px; }
+  .square-tour button { padding: 7px 9px; font-size: 12px; }
+  .square-tour span { flex: 1; }
 }

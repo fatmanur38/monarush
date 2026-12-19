@@ -8,6 +8,7 @@ export interface City {
 
 /** Anywhere on Earth the player has chosen to explore. */
 export interface Destination {
+  landmark?: [number, number];
   /** [lng, lat] */
   center: [number, number];
   name: string;
@@ -17,6 +18,7 @@ export const KAYSERI_ROUTES: Destination[] = [
   { name: 'Sivas Bulvarı', center: [35.504808, 38.726451] },
   { name: 'İstasyon Caddesi', center: [35.486172, 38.724268] },
   { name: 'Fuzuli Caddesi', center: [35.505919, 38.72997] },
+  { name: 'Cumhuriyet Meydanı', center: [35.487265, 38.722646], landmark: [35.488,38.72228] },
   { name: 'Kocasinan Bulvarı', center: [35.488696, 38.7325] },
 ];
 

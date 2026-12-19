@@ -6,13 +6,16 @@ import {
   type Map as MlMap,
 } from 'maplibre-gl';
 import { buildCar, disposeCar } from './car';
+import { carLighting } from './carFinish';
 import type { BikeController } from './BikeController';
+import { driftAngle } from './drivePhysics';
+import { TyreTracks } from './tyreTracks';
 
-/** Render the car a little larger than life so it reads clearly at street zoom. */
-const AVATAR_SCALE = 1.8;
+import { Streetscape } from './streetscape';
+import type { District } from './district';
 
 /**
- * A MapLibre custom layer that renders the three.js cyclist into the map's own
+ * A MapLibre custom layer that renders the car into the map's own
  * WebGL camera, so the avatar stays locked to real-world coordinates while the
  * map draws the streets and 3D buildings beneath it.
  *
@@ -26,15 +29,20 @@ export class AvatarLayer implements CustomLayerInterface {
   renderingMode = '3d' as const;
 
   private map!: MlMap;
+  private district?: District;
+  private streets?: Streetscape;
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera = new THREE.Camera();
   private car!: THREE.Group;
   private wheels: THREE.Object3D[] = [];
+  private brakeLight?: THREE.MeshStandardMaterial;
+  private tracks = new TyreTracks();
   private controller: BikeController;
   private lastFrame = 0;
 
-  constructor(controller: BikeController) {
+  constructor(controller: BikeController, district?: District) {
+    this.district = district;
     this.controller = controller;
   }
 
@@ -42,17 +50,19 @@ export class AvatarLayer implements CustomLayerInterface {
     this.map = map;
 
     this.scene = new THREE.Scene();
+    if (this.district) this.streets = new Streetscape(this.district,map);
 
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-    sun.position.set(-70, -120, 100).normalize();
-    this.scene.add(sun);
-    this.scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+    carLighting(this.scene);
 
     this.car = buildCar();
     this.car.traverse((o) => {
-      if (o.name === 'wheel') this.wheels.push(o);
+      if (o.name === 'wheel') {
+        o.rotation.order = 'ZXY';
+        this.wheels.push(o);
+      }
+      if (o.name === 'brake-light' && o instanceof THREE.Mesh) this.brakeLight = o.material;
     });
-    this.scene.add(this.car);
+    this.scene.add(this.car, this.tracks.mesh);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: map.getCanvas(),
@@ -67,7 +77,7 @@ export class AvatarLayer implements CustomLayerInterface {
 
     // Place + steer the car at its live position.
     const mc = MercatorCoordinate.fromLngLat([s.lng, s.lat], 0);
-    const scale = mc.meterInMercatorCoordinateUnits() * AVATAR_SCALE;
+    const scale = mc.meterInMercatorCoordinateUnits();
 
     // Heading is clockwise from north; rotate the (north-facing) model to match.
     this.car.rotation.z = -s.heading;
@@ -76,25 +86,48 @@ export class AvatarLayer implements CustomLayerInterface {
     const now = performance.now();
     const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.05) : 0;
     this.lastFrame = now;
-    for (const w of this.wheels) w.rotation.x -= s.speed * dt / 0.325;
+    this.tracks.update(mc, scale, s.heading, driftAngle(s) > 0, now);
+    for (const w of this.wheels) {
+      const front = w.position.y > 0;
+      if (front) w.rotation.z = -s.wheelAngle;
+      w.rotation.x -= s.speed * dt * (front ? 1 : 1 - s.rearLock) / 0.325;
+    }
+    if (this.brakeLight) this.brakeLight.emissiveIntensity = s.braking ? 2.8 : 0.35;
 
     const model = new THREE.Matrix4()
       .makeTranslation(mc.x, mc.y, mc.z)
       .scale(new THREE.Vector3(scale, -scale, scale));
 
     const mvp = new THREE.Matrix4().fromArray(Array.from(args.defaultProjectionData.mainMatrix));
-    this.camera.projectionMatrix = mvp.multiply(model);
+    const clip = mvp.multiply(model);
+    // MapLibre provides a combined projection. Recover its eye in local
+    // coordinates so the metal and windows reflect the correct viewing angle.
+    const eye = new THREE.Vector4(0,0,1,0).applyMatrix4(clip.clone().invert());
+    this.camera.position.set(eye.x/eye.w, eye.y/eye.w, eye.z/eye.w);
+    this.camera.up.set(0,0,1);
+    this.camera.lookAt(0,0,0);
+    this.camera.updateMatrixWorld();
+    this.camera.projectionMatrix.multiplyMatrices(clip,this.camera.matrixWorld);
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
 
     this.renderer.resetState();
     // A tall facade between the chase camera and the car can hide the player.
     // The avatar is the final layer, so keep depth testing local to its mesh.
     this.renderer.clearDepth();
+    if (this.streets) {
+      this.streets.render(this.map,this.renderer,this.camera,s.lng,s.lat);
+      this.renderer.clearDepth();
+    }
     this.renderer.render(this.scene, this.camera);
-    this.map.triggerRepaint();
+    if (s.speed || this.tracks.mesh.visible) this.map.triggerRepaint();
   }
 
   onRemove() {
+    this.streets?.dispose();
     disposeCar(this.car);
+    this.scene.environment?.dispose();
+    this.tracks.mesh.geometry.dispose();
+    this.tracks.mesh.material.dispose();
     this.wheels = [];
     this.renderer.dispose();
   }

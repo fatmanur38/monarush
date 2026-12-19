@@ -1,15 +1,14 @@
 # 🌍 OpenWorld
 
 Start on **Sivas Bulvarı in Kayseri**. Use **Konuma git** to switch to
-İstasyon Caddesi, Fuzuli Caddesi or Kocasinan Bulvarı. Choose **← Küre**
+İstasyon Caddesi, Fuzuli Caddesi, Kocasinan Bulvarı or Cumhuriyet Meydanı. Choose **← Küre**
 to pick a location anywhere on Earth.
 
-The 3D view uses mapped building footprints with illustrated facades and
-roofs. In the Kayseri area, ground-level buildings tagged with the common
-5 m rendering height are shown at an estimated 13 m. Missing heights are
-estimated too. Streets without mapped footprints may have no 3D buildings.
+The **Haziran 2026** view adds street-level scenery in central Kayseri.
+The car, buildings, tram tracks and lane widths use the same metre scale.
+Press **E** to look at the shops or drag to inspect the skyline.
 
-![OpenWorld demo — globe to driving on real streets](assets/demo.gif)
+![Sivas Bulvarı, Kayseri](assets/kayseri-sivas.jpg)
 
 ## What it does
 
@@ -29,15 +28,152 @@ estimated too. Streets without mapped footprints may have no 3D buildings.
 | `W` / `↑` | Accelerate (revs up to 500 km/h) |
 | `S` / `↓` | Brake / reverse |
 | `A` `D` / `← →` | Steer |
+| `Space` | Handbrake. Turn while carrying speed to slide the rear wheels |
+| `R` | Stop and realign with the nearest road |
+| `Q` / `E` | Hold to look left / right |
+| `C` | Hold to look behind |
+| Drag horizontally / vertically | Orbit around the vehicle / change the camera height |
+| Wheel / pinch | Change the camera distance |
+| `V` / double click | Reset the driving camera |
+| Street View | Pause and open a nearby panorama in Google Maps |
 | 🔊 | Toggle engine sound |
 | Harita / Uydu | Switch between the street map and satellite imagery on the globe or while driving |
+| Kayseri’yi gör | Zoom to Kayseri on the globe, then select a starting point |
+| Haziran 2026 / Detaylı uydu | Switch between summer imagery and older, higher-resolution aerial imagery in Kayseri |
 | 3D Binalar | Show or hide 3D buildings while driving |
 
 Satellite imagery and 3D buildings start enabled. Switching views keeps your
-car on the same OpenStreetMap road network. The satellite view uses
+car on the same OpenStreetMap road network.
+
+While parked, drag to inspect the car from any angle. While moving, release
+the pointer to return to the chase view. The camera moves independently of
+steering. Kayseri buildings in the camera’s path disappear temporarily to
+keep the road visible.
+
+### Drifting
+
+Try a wide junction at 45–60 km/h. Keep `W` down, turn with `A` or `D` and
+hold `Space` for about half a second. Release the handbrake and ease off
+the steering to regain grip. Briefly steer the other way to catch a slide.
+The angle beside the speedometer shows how far the car points away from
+its direction of travel. The rear tyres leave fading tracks as they slip.
+
+![Rear tyre tracks and drift angle during a turn](assets/kayseri-drift.jpg)
+
+### Street View
+
+The game pauses while the Street View menu is open. Choosing the vehicle
+link sends its coordinates and heading to [Google Maps](https://developers.google.com/maps/documentation/urls/get-started#street-view-action)
+in a new tab. Coverage varies by street. The Kayseri menu also includes
+İstasyon Caddesi and Cumhuriyet Meydanı. Panorama dates are independent
+of the satellite layer. Return to the game and press `Esc` or **Sürüşe dön**.
+
+### Cumhuriyet Meydanı
+
+Select **Konuma git → Cumhuriyet Meydanı**, keep **Haziran 2026** and
+**3D Binalar** enabled, then select **Meydanı havadan gör**. The car stops
+while you browse six views using the arrows. Press **Esc** or **Sürüşe dön**
+to return to the car at the same spot.
+
+![Castle gardens, tram line and square](assets/kayseri-meydan-havadan.jpg)
+
+The [20 October 2026 municipal aerial photographs](https://www.kayseri.bel.tr/haberler/baskan-buyukkilicin-vizyonuyla-cumhuriyet-meydaninin-cehresi-degisiyor3312633126)
+guide the three circular planting beds, paving, tram lawn, memorial and flag
+placement. The [4 December 2026 opening photographs](https://www.kayseri.bel.tr/haberler/baskan-buyukkilictan-yeralti-carsisina-engelsiz-ulasim-hamlesi333313333133331)
+guide the lift enclosure. The underlying satellite mosaic retains its June date.
+The [castle museum](https://www.kayseri.bel.tr/kesfet-listeleme/ic-kale-arkeoloji-muzesi)
+and [Sahabiye Medresesi](https://www.kayseri.bel.tr/kesfet-listeleme/sahabiye-medresesi-ve-cesmesi)
+pages provide additional architectural references. The photos are not bundled.
+
+The [square extract](src/lib/meydan.json) includes the castle perimeter,
+museum inner rings, madrasa courtyard, mosque outline, memorial, plane tree
+and tram platforms. Building profiles, garden details, lift position,
+street furniture and finishes are approximate. The tram and pedestrians are
+static scenery. The tour shows exteriors only.
+
+To regenerate the extract, save [the OpenStreetMap bounding box](https://api.openstreetmap.org/api/0.6/map.json?bbox=35.4855,38.7200,35.4904,38.7239)
+as `square.json` and run `node scripts/meydan.mjs square.json`. The derived
+database is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+Run `npm test` after refreshing. Changes to the order of the perimeter points
+may require updating wall sections in `src/lib/landmarks.ts`.
+
+### Central Kayseri
+
+The detailed area spans 35.475–35.518° E and 38.717–38.739° N, about 9 km².
+The [district extract](public/kayseri-centre.json) contains 5,027 building
+outlines and 1,604 ways including roads, paths and tram lines. The driving
+controller and renderer share this road geometry. Road widths are estimates
+based on lane counts and road type. Outside the area the game uses
+OpenFreeMap tiles.
+
+Only 69 buildings in this extract have a floor count and 9 have an explicit
+height. The game prefers recorded heights, then floor counts, and estimates
+the rest from use, area and proximity to main roads. Roof colours sample the
+June image. Each 10 m pixel can include trees or neighbouring buildings.
+Facade details, shop placement, street furniture, extra trees, parked cars
+and lane markings are illustrative. Parked vehicles are scenery. Underpasses
+and crossings share a flat driving surface.
+
+![View towards the clock tower from Sivas Bulvarı](assets/kayseri-meydan.jpg)
+
+The [municipal inventory of the clock tower](https://www.kayseri.bel.tr/kesfet-listeleme/saat-kulesi)
+provides its 15 m height and reference photographs. The street design draws on
+[Kayseri Ansiklopedisi](https://www.kayseri.bel.tr/uploads/pdf/kayseri-ansiklopedisi-cilt6.pdf#page=27)
+and [street photography from Arkitera](https://www.arkitera.com/gorus/tarihsel-surekliligin-dayanilmaz-hafifligi/).
+The mountain profile represents one viewpoint in central Kayseri, sampled
+every quarter degree out to 40 km. It turns with the camera.
+
+#### Data credits and regeneration
+
+The district database, dated 17 December 2026, is © [OpenStreetMap
+contributors](https://www.openstreetmap.org/copyright) and distributed under
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Export the following
+two Overpass QL queries separately as raw JSON and run
+`node scripts/kayseri.mjs streets.json greenery.json` from the repository root.
+New exports may change the counts.
+
+```overpass
+[out:json][timeout:35][bbox:38.717,35.475,38.739,35.518];
+(way[highway];way[railway];node[highway];node[railway];way[building];);
+out geom;
+```
+
+```overpass
+[out:json][timeout:35][bbox:38.717,35.475,38.739,35.518];
+(way[leisure];way[landuse~"grass|forest|recreation_ground|meadow|village_green"];
+ way[natural];node[natural=tree];node[shop][name];node[amenity][name];);
+out geom;
+```
+
+Terrain data © [Mapzen and its sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md),
+including SRTM (NASA/USGS) and EU-DEM (European Union, Copernicus).
+To regenerate `src/lib/horizon.json`, download the Terrarium tiles from
+`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/10/{x}/{y}.png`
+for x = 611–614 and y = 391–393 into a folder as `{x}-{y}.png`.
+Install NumPy and rasterio, then run `python3 scripts/horizon.py path/to/folder`.
+
+### Kayseri imagery
+
+**Haziran 2026** is the default satellite layer around Kayseri city centre
+(35.32–35.65° E, 38.62–38.83° N, zoom 11 and above). The bundled snapshot
+was captured on 28 June 2026. One pixel spans 10 m, so
+the game draws roads over the image at street level. The lane
+markings and widths are illustrative. This snapshot needs a new mosaic to
+update the capture dates.
+
+Contains modified Copernicus Sentinel data (2026).
+[Sentinel-2](https://dataspace.copernicus.eu/data-collections/copernicus-sentinel-missions/sentinel-2)
+The Level-2A true-colour layers from
+[36SYH](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_36SYH_20260628_1_L2A)
+and [36SYJ](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_36SYJ_20260628_1_L2A)
+were reprojected to EPSG:3857 and combined in that order. The scene
+classification layers showed no snow or ice pixels in the selected area.
+
+**Detaylı uydu** and locations outside this area use
 [Esri World Imagery](https://www.arcgis.com/home/item.html?id=2a060171c43e44888911e0d89145fd0c)
 with OpenFreeMap building shapes. Resolution and coverage vary by location.
-Rides starting in Kayseri use satellite tiles up to zoom 18. At the four
+The detailed mode in Kayseri uses satellite tiles up to zoom 18. At the original four
 presets, these tiles had newer imagery than zoom 19 when tested. The camera
 keeps the same zoom, so close-up imagery can look softer.
 The street map remains underneath while imagery loads. Check the imagery
@@ -63,11 +199,14 @@ before deploying this local demo.
   frame it reads the car's live `lng/lat/heading` from the
   [`BikeController`](src/lib/BikeController.ts), builds the mercator model matrix,
   and renders the three.js car into MapLibre's own camera. The controller runs
-  the physics loop and drives the camera to follow behind the car.
-- **Staying on the road** — [`RoadNetwork`](src/lib/roads.ts) pulls drivable road
-  segments straight from the loaded vector tiles (`transportation` layer). Every
-  frame a proposed move is only committed if it stays within the nearest road's
-  corridor, and the car snaps onto the nearest road when it spawns.
+  [driving physics](src/lib/drivePhysics.ts) at 120 Hz and blends the chase
+  camera toward the car's direction of travel. Speed-dependent steering and
+  rear grip control the slip angle. The model draws on the distinction between
+  longitudinal and lateral forces in [Car Physics for Games](https://rsms.me/etc/car-physics/).
+- **Staying on the road** — [`RoadNetwork`](src/lib/roads.ts) uses the local street
+  extract in central Kayseri and the vector tile `transportation` layer elsewhere. The
+  car snaps to the nearest road on spawn. At the edge of the combined road
+  corridors, glancing hits let it keep moving along the kerb.
 - **Engine sound** — [`engineSound.ts`](src/lib/engineSound.ts) synthesises a
   looped buffer of exhaust firing pulses and revs it by changing playback speed,
   with a manual-gearbox model so the pitch climbs within a gear and dips on each
@@ -78,6 +217,7 @@ before deploying this local demo.
 ```bash
 npm install
 npm run dev      # dev server (Vite)
+npm test         # camera, driving and road tests (Node 22.13+)
 npm run build    # production bundle
 ```
 
@@ -90,10 +230,14 @@ npm run build    # production bundle
 
 ## Custom car and destination search
 
-The default vehicle is a procedural silver Kia Rio inspired by the supplied
-reference photo, with front and rear Turkish plates **06 DHF 54**. This is a
-stylized Three.js model, not a scanned or manufacturer CAD model. Open **Garaj**
-to rotate and inspect it. Top speed is 500 km/h.
+![Kia Rio and the surrounding shops](assets/kayseri-side.jpg)
+
+The game and **Garaj** share a silver Kia Rio sedan built in Three.js.
+The front and rear references guide the grille, lamps, four rear parking
+sensors and **06 DHF 54** plate frames. Side contours, wheels and cabin
+dimensions are approximations from the available views. The model generates
+its materials and textures locally. The original photos are not bundled.
+Open **Garaj** to rotate and inspect the car. Top speed is 500 km/h.
 
 Use **Konuma git** while driving, or the search panel on the globe, to enter a
 place/address and press **Ara**. Choose **Buradan sür** to relocate there; this is
