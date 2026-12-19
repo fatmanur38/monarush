@@ -24,6 +24,9 @@ export function createGameServer(){
   return {server,multiplayer};
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  process.env.MONAD_CONTRACT ??= "0x86aceBc81880B4Ff0eBe0584943db87FeFd8d324";
+  process.env.VEHICLE_GARAGE_CONTRACT ??= "0x9a0f0473027e7852558dde80cba5b2531d183f00";
+  process.env.MONAD_RPC_URL ??= "https://testnet-rpc.monad.xyz";
   const {server,multiplayer}=createGameServer();
   const port=Number(process.env.PORT||3000);
   server.listen(port,'0.0.0.0',()=>console.log(`OpenWorld: http://localhost:${port}`));

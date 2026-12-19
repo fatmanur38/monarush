@@ -1,4 +1,4 @@
-# Sivas v1 track · WebSocket integration with rulesVersion 2
+# Kayseri Meydan sprint · WebSocket integration with rulesVersion 2
 
 The example files show legacy packets. See [V2 economy](../docs/MKR-CONTRACTS.md) for current fields. Connect to the same origin at `/multiplayer`. [race-examples.json](race-examples.json) contains full JSON messages keyed by the example names below. Send one value at a time, never the outer object. These are snapshots of different phases, not a replay script. IDs, signature, wallets, salt, transaction hashes and timestamps are illustrative. Never reuse the example salt. [layout.json](layout.json) is a separate four-seat fixture.
 
@@ -51,7 +51,7 @@ Times are Unix milliseconds on the socket, including deadline (null without time
 
 ## Fixed geometry and gate semantics
 
-[track.json](track.json) is the common track, derived from public/kayseri-centre.json © OpenStreetMap contributors, ODbL. SHA-256 of compact JSON in file key order gives `0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f`. For along-track distance d and lateral offset l (positive left), use east = startMeters[0] + d × dx − l × dy and north = startMeters[1] + d × dy + l × dx with [dx,dy] = direction. Add north/111320 to origin latitude and east/(111320 × cos(origin latitude in radians)) to origin longitude.
+[track.json](track.json) is the common track, derived from public/kayseri-centre.json © OpenStreetMap contributors, ODbL. SHA-256 of compact JSON in file key order gives `0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f`. The hash identifies the legacy strategy layout. The physical route is off-chain. Use point and frame in [route.mjs](route.mjs) for the İstasyon–Meydan sprint toward Forum.
 
 Gates 1–6 lie at 0, 50, 100, 150, 200 and 250 m. Box IDs 0–2 index boxes. slotId = 3 × (gateId − 1) + area, area 0–2 indexes offsets. Choose distinct primary and fallback integers 3–14. Start and finish are protected. Trap types 1 mine, 2 ice, 3 barrier cost 10, 15, 20 from 100 only on placement. Own traps apply too.
 

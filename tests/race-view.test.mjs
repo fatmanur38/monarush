@@ -11,10 +11,11 @@ import {
   point,
   crosses,
 } from '../src/race/track.ts';
-test('Sivas centreline, gates, boxes and slots stay inside road boundaries', () => {
+test('Meydan centreline, gates, boxes and slots stay inside road boundaries', () => {
   const roads = new RoadNetwork(district);
   for (const p of [
     ...Array.from({ length: track.gates.at(-1) + 1 }, (_, i) => point(i)),
+    ...[0, -4.5].flatMap(d => [point(d, -1.15), point(d, 1.15)]),
     ...gates,
     ...slots,
     ...boxes,
@@ -59,7 +60,11 @@ test('a real throttle run clears the four checkpoints and finish in order', () =
     const prev = { ...s };
     const before = relative(s, gates[next]);
     roads.maybeRefresh(null, s.lng, s.lat);
-    drive(s, { throttle: true, brake: false, steer: 0, handbrake: false }, dt);
+    const progress = (next-1)*50 + 50 + before.along;
+    const target = point(progress + 9);
+    const local = relative(s, {...target,heading:s.heading});
+    const steer = Math.max(-1,Math.min(1,local.side * 0.24));
+    drive(s, { throttle: s.speed < 12, brake: false, steer, handbrake: false }, dt);
     s.lng +=
       (s.speed * dt * Math.sin(s.heading - s.slip)) /
       (111320 * Math.cos((s.lat * Math.PI) / 180));
@@ -149,18 +154,10 @@ test('only one driver receives the shared crate', () => {
 });
 
 test('server projection recovers signed offsets, gate and box distances', () => {
-  const [dx, dy] = track.direction;
   function check(p, d, offset = 0) {
-    const { lng, lat, heading } = pose(p);
-    const x =
-      (lng - track.origin[0]) *
-        111320 *
-        Math.cos((track.origin[1] * Math.PI) / 180) -
-      track.startMeters[0];
-    const y = (lat - track.origin[1]) * 111320 - track.startMeters[1];
-    assert.ok(Math.abs(x * dx + y * dy - d) < 1e-7);
-    assert.ok(Math.abs(y * dx - x * dy - offset) < 1e-7);
-    assert.equal(heading, Math.atan2(dx, dy));
+    const {along,side} = relative(pose(p),point(d));
+    assert.ok(Math.abs(along)<1e-7);
+    assert.ok(Math.abs(side-offset)<1e-7);
   }
   gates.forEach((p, i) => check(p, track.gates[i]));
   boxes.forEach((p, i) => check(p, track.boxes[i]));

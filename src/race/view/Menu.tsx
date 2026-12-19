@@ -139,7 +139,7 @@ export function Menu({
       <section>
         <header className="brand">
           <small>
-            <span className="stripes" /> Kayseri <em>/</em> Sivas Bulvarı
+            <span className="stripes" /> Kayseri <em>/</em> İstasyon → Meydan → Forum yönü
           </small>
           <h1>
             <Wordmark />

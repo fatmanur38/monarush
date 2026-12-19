@@ -12,7 +12,7 @@ import { KAYSERI_ROUTES, type Destination } from './cities';
 import './App.css';
 
 export default function App() {
-  const [dest, setDest] = useState<Destination | null>(KAYSERI_ROUTES[0]);
+  const [dest, setDest] = useState<Destination | null>(KAYSERI_ROUTES[1]);
   const [menu, setMenu] = useState(
     !new URLSearchParams(location.search).has('room'),
   );

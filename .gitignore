@@ -32,3 +32,4 @@ dist-ssr
 # Locally licensed vehicle source
 /assets/fiat_linea.glb
 /assets/linea.local.json
+!.env.production

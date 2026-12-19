@@ -138,7 +138,7 @@ export function Race({
     return (
       <main className="cover">
         <section className="panel">
-          <small>{link.label} · Sivas Bulvarı</small>
+          <small>{link.label} · İstasyon → Meydan → Forum yönü</small>
           <h2>
             FİNİŞ · {hud.rank}/{count}
           </h2>

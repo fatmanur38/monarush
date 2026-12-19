@@ -8,7 +8,7 @@
 
 ## Ortak pist
 
-[server/track.json](../../server/track.json) tek pist kaynağıdır. Kaynak, projedeki [OpenStreetMap](https://www.openstreetmap.org/copyright) verisidir (ODbL 1.0). `track.ts` sunucunun metre cinsinden izdüşümünü tersine çevirir. Pozitif yanal mesafe sürüş yönüne göre soldadır.
+[track.json](../../server/track.json) kontratın tanıdığı eski pist özetini ve strateji yuvalarını korur. Yeni fiziksel rota zincir dışında [route.mjs](../../server/route.mjs) ile hesaplanır. İstasyon Caddesi’nden Cumhuriyet Meydanı üzerinden Forum yönüne 250 m. © OpenStreetMap katkıcıları, ODbL.
 
 - Kapı 1 başlangıç, kapılar 2–5 kontrol noktaları, kapı 6 finiştir. `next` sıfır tabanlı hedef indeksidir. İlk sunucu onayından sonra hedef 1, bitmiş durum 6 olur.
 - Yuva kimliği `3 * (gateId - 1) + area` ile hesaplanır. Alanlar 0 sağ, 1 orta, 2 soldur. Başlangıç ve finişte tuzak yoktur.

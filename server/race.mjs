@@ -4,21 +4,15 @@ import { randomUUID, randomInt } from 'node:crypto'
 import track from './track.json' with { type: 'json' }
 import { solve, hash, valid, trackHash } from './chaos.mjs'
 
-const {
-  trackId,
-  gates,
-  boxes,
-  origin,
-  direction: [dx, dy],
-} = track
+import { point, frame } from './route.mjs'
+const { trackId, gates, boxes, origin } = track
 const hex = (v) => typeof v === 'string' && /^0x[0-9a-f]{64}$/.test(v)
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 function project({ lng, lat }) {
-  const east =
-    (lng - origin[0]) * 111320 * Math.cos((origin[1] * Math.PI) / 180) -
-    track.startMeters[0]
-  const north = (lat - origin[1]) * 111320 - track.startMeters[1]
-  return { x: east * dx + north * dy, y: north * dx - east * dy }
+  return {
+    x: (lng-origin[0])*111320*Math.cos(origin[1]*Math.PI/180),
+    y: (lat-origin[1])*111320,
+  }
 }
 
 export class Race {
@@ -399,7 +393,7 @@ export class Race {
       i >= 0 &&
       i < boxes.length &&
       !(this.respawn[i] > now) &&
-      distance(p.pos, { x: boxes[i], y: 0 }) <= 6
+      distance(p.pos, point(boxes[i])) <= 6
     ) {
       this.respawn[i] = now + 8000
       p.item = {
@@ -456,7 +450,7 @@ export class Race {
       (!Number.isFinite(state.speed) || Math.abs(state.speed) > limit)
     )
       return false
-    const prev = p.pos ?? { x: 0, y: 0 }
+    const prev = p.pos ?? point(0)
     // Bounded distance credit absorbs packet jitter without a per-packet speed bonus.
     const credit = Math.min(
       45,
@@ -465,16 +459,15 @@ export class Race {
     const moved = distance(prev, pos)
     // The first sample is a spawn, not a segment crossing from a synthetic x=0.
     const spawn = !p.pos
-    if (moved > credit || (spawn && (moved > 8 || Math.abs(pos.y) > 5)))
+    if (moved > credit || (spawn && (moved > 8 || Math.abs(frame(pos, point(0)).side) > 5)))
       return false
     p.credit = credit - moved
     p.at = now
     p.pos = pos
-    const x = gates[p.nextGate - 1]
-    if (spawn || (prev.x < x && pos.x >= x)) {
-      const y = spawn
-        ? pos.y
-        : prev.y + ((pos.y - prev.y) * (x - prev.x)) / (pos.x - prev.x)
+    const gate = point(gates[p.nextGate - 1])
+    const a = frame(prev, gate), b = frame(pos, gate)
+    if (spawn || (a.along < 0 && b.along >= 0)) {
+      const y = spawn ? b.side : a.side - (b.side-a.side)*a.along/(b.along-a.along)
       if (Math.abs(y) > 5) return true
       for (const trap of this.layout.placements) {
         if (

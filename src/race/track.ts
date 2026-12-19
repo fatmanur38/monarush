@@ -1,21 +1,12 @@
 import data from '../../server/track.json' with { type: 'json' };
 
-export const { trackId, origin, startMeters, direction } = data;
-const [east, north] = direction;
+import { point, frame } from '../../server/route.mjs';
+export { point };
+export const { trackId, origin } = data;
 const mx = 111320 * Math.cos((origin[1] * Math.PI) / 180);
-const heading = Math.atan2(east, north);
 export const lengthMeters = data.gates.at(-1)!;
 export const halfWidth = 5;
 
-// Invert server/race.mjs project(). The stored direction is rounded.
-const norm2 = east * east + north * north;
-export function point(distance: number, offset = 0) {
-  return {
-    x: startMeters[0] + (distance * east - offset * north) / norm2,
-    y: startMeters[1] + (distance * north + offset * east) / norm2,
-    heading,
-  };
-}
 export const gates = data.gates.map((d) => point(d));
 export const boxes = data.boxes.map((d) => point(d));
 export const slots = data.gates.slice(1, -1).flatMap((d, i) =>
@@ -47,9 +38,7 @@ export function localPosition(s: {
   };
 }
 export function relative(s: { lng: number; lat: number }, p: Pos) {
-  const x = (s.lng - origin[0]) * mx - p.x,
-    y = (s.lat - origin[1]) * 111320 - p.y;
-  return { along: x * east + y * north, side: y * east - x * north };
+  return frame(localPosition({ ...s, heading: 0 }), p);
 }
 export function crosses(
   a: ReturnType<typeof relative>,

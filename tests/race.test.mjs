@@ -41,12 +41,9 @@ test('race room admits four sockets, rejects fifth and locks seats', async (t) =
     }
   }
 })
+import { point, pose as world } from '../src/race/track.ts'
 function pose(x) {
-  return {
-    lng:
-      35.5 + (295 + x * 0.9347) / (111320 * Math.cos((38.725 * Math.PI) / 180)),
-    lat: 38.725 + (115 + x * 0.3555) / 111320,
-  }
+  return world(point(x))
 }
 function fixture() {
   let now = 1000,
@@ -242,8 +239,7 @@ test('start tolerance never bypasses credit, spawn radius, gate width or order',
   assert.equal(r.pose('A', pose(7)), false) // only 5 m of initial credit
   step(1000)
   for (const x of [9, 50, 250]) assert.equal(r.pose('A', pose(x)), false)
-  const wide = pose(1)
-  wide.lat += 6 / 111320
+  const wide = world(point(1,6))
   assert.equal(r.pose('A', wide), false)
   assert.equal(a.pos, undefined)
   assert.equal(a.nextGate, 1)

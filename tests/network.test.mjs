@@ -99,6 +99,7 @@ test('two independent RoomClients race through all six gates and rematch', async
           sessions[0].kit.read(Date.now()).energy === grid.balances[a.id] - 15,
       );
     }
+    if (d === 200) await until(() => sessions.every((s) => s.read().next === 5));
     if (d === 200)
       for (const s of sessions) {
         assert.equal(s.read().next, 5);

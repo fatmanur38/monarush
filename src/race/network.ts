@@ -82,12 +82,9 @@ export class Network implements Adapter {
     return this.lobby?.deadline ? this.lobby.deadline + this.offset : 0;
   }
   get spawn() {
-    return point(
-      0,
-      ((this.lobby?.players.findIndex((p) => p.id === this.id) ?? 0) -
-        (this.count - 1) / 2) *
-        2.3,
-    );
+    const seat = this.lobby?.players.findIndex((p) => p.id === this.id) ?? 0;
+    if (this.count < 2 || seat < 0) return point(0);
+    return point(seat >= 2 ? -4.5 : 0, seat % 2 ? 1.15 : -1.15);
   }
   get host() {
     const peers = this.client.getSnapshot().peers;

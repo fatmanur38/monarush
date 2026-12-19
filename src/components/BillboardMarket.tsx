@@ -164,7 +164,7 @@ export function BillboardMarket({ onClose }: { onClose: () => void }) {
             );
           })}
           <p className="bbNote">
-            Sivas Bulvarı · Kayseri
+            Cumhuriyet Meydanı · Kayseri
             <br />
             Görseller örnek çalışmalardır. Kiralama yalnızca test MON ile
             yapılır.
