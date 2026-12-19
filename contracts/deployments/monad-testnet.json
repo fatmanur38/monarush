@@ -15,14 +15,15 @@
     "chainId": 10143,
     "network": "Monad Testnet",
     "contractName": "RaceRoomV2",
-    "contractAddress": null,
-    "deploymentTransactionHash": null,
-    "deploymentBlock": null,
+    "contractAddress": "0x86aceBc81880B4Ff0eBe0584943db87FeFd8d324",
+    "deploymentTransactionHash": "0x4def6968e6da3c80707329886164dfbd6ddf8d7546115178025269830e5e1acc",
+    "deploymentBlock": "89510165",
+    "gasUsed": "2098675",
     "compilerVersion": "0.8.28+commit.7893614a",
     "rulesVersion": 2,
     "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
-    "explorerUrl": null,
-    "deployedAt": null,
-    "sourceCommit": null
+    "explorerUrl": "https://testnet.monadscan.com/address/0x86aceBc81880B4Ff0eBe0584943db87FeFd8d324",
+    "deployedAt": "2026-12-19T12:36:14.000Z",
+    "sourceCommit": "926482098911dda5ef08bacab0c42f7ceb288193"
   }
 }
