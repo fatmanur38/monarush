@@ -19,8 +19,8 @@ export default function App() {
   const [map, setMap] = useState<Map | null>(null);
   const [room] = useState(() => {
     const client = new RoomClient();
-    if (localStorage.getItem('monarush.vehicle') === 'linea')
-      client.selectVehicle('linea');
+    const saved = localStorage.getItem('monarush.vehicle');
+    if (saved && Object.hasOwn(vehicles, saved)) client.selectVehicle(saved as Vehicle);
     return client;
   });
   const choose = (vehicle: Vehicle) => {

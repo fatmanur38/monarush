@@ -37,7 +37,7 @@ export class RemoteCars {
     }
     for (const peer of peers) {
       let item = this.cars.get(peer.id);
-      const vehicle = peer.state.vehicle === 'linea' ? 'linea' : 'rio';
+      const vehicle = peer.state.vehicle ?? 'rio';
       if (item && item.car.vehicle !== vehicle) {
         scene.remove(item.car);
         disposeCar(item.car);

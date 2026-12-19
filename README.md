@@ -6,11 +6,16 @@ Geliştirme planı için [AGENTS.md](AGENTS.md) ve [beş saatlik görev dağıl�
 
 ## Garaj ve araç kontrolleri
 
-Ana menüde veya serbest sürüşte **Garaj** düğmesiyle Kia Rio Sedan ve **Taksi çıkması Linea** arasında geçiş yapabilirsin. Tarayıcı seçimini saklar. Linea hareket ederken egzozundan siyah duman çıkar.
+Ana menüde veya serbest sürüşte **Garaj** düğmesiyle Kia Rio Sedan, **Taksi çıkması Linea** ve **Toyota Corolla E170** arasında geçiş yapabilirsin. Tarayıcı seçimini saklar. Linea hareket ederken egzozundan siyah duman çıkar.
 
 - H tuşunu basılı tutarak korna çal. L ile çift selektör yap, tekrarlamak için basılı tut.
 - Serbest sürüşte F de selektör yapar. Ekrandaki korna ve selektör düğmeleri dokunmayla çalışır.
 - Yarışta F ekipmanı kullanır. Yakındaki oyuncular kornanı duyabilir, farlarını ve seçtiğin aracı görebilir.
+
+### Toyota Corolla E170
+[Blender Boy](https://sketchfab.com/Blender_Boy1) tarafından hazırlanan [toyota-corolla-e170-2017](https://sketchfab.com/3d-models/toyota-corolla-e170-2017-d87af59849814c5cb35a0c233f2c2f19) modelinden uyarlanmıştır. Kaynak ve [oyun için düzenlenen model](assets/corolla.glb) [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) lisanslıdır. Geometri sadeleştirildi, eksenler ve ölçek değiştirildi, malzemeler gruplandı ve tekerlekler için ortak bir parça oluşturuldu. Oyun plakayı, ışıkları ve sürücüyü ekler.
+
+Vite, Corolla dosyasını derleme çıktısına ekler. Oyun bu dosyayı ilk kullanımda yükler. Oda sunucusu araç seçimini paylaşır. Yeni aracı herkesin görmesi için istemci ve oda sunucusunu aynı sürümden dağıtın. Linea modelini kullanmak için [yerel kurulum adımlarını](docs/TESTING.md) izleyin.
 
 ## Arkadaşlarla yarış
 

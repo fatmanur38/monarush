@@ -1,3 +1,4 @@
+import { corolla } from './corolla';
 import { importedLinea } from './lineaModel';
 import { lineaTrim } from './linea';
 import { buildDriver } from './roachDriver';
@@ -27,8 +28,13 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const sides = [-1, 1];
 export const vehicles = {
-  rio: { name: 'Kia Rio Sedan', plate: '06 DHF 54' },
-  linea: { name: 'Taksi çıkması Linea', plate: '59 APT 333' },
+  rio: { color: '#c5c9ce', name: 'Kia Rio Sedan', plate: '06 DHF 54' },
+  linea: { color: '#ffb514', name: 'Taksi çıkması Linea', plate: '59 APT 333' },
+  corolla: {
+    name: 'Toyota Corolla E170',
+    plate: '38 COR 17',
+    color: '#b82b32',
+  },
 } as const;
 export type Vehicle = keyof typeof vehicles;
 
@@ -43,11 +49,21 @@ function finish(color: number, metalness: number, roughness: number) {
 
 /** The sedan is built in metres, with Z up and the nose towards +Y.
  * The front and rear photos take precedence over the side reference. */
-export function buildCar(vehicle: Vehicle = 'rio') {
+export function buildCar(vehicle: Vehicle = 'rio', repaint?: () => void) {
+  if (vehicle === 'corolla') {
+    return Object.assign(
+      corolla(vehicles.corolla.plate, () => buildSedan('rio'), repaint),
+      { vehicle },
+    );
+  }
+  return buildSedan(vehicle);
+}
+
+function buildSedan(vehicle: Exclude<Vehicle, 'corolla'>) {
   const linea = vehicle === 'linea';
   if (linea) {
     const model = importedLinea();
-    if (model) return Object.assign(model, {vehicle});
+    if (model) return Object.assign(model, { vehicle });
   }
   const axles = linea ? [-1.29, 1.315] : [-1.3, 1.28];
   const car = new THREE.Group();
@@ -887,6 +903,7 @@ export function buildCar(vehicle: Vehicle = 'rio') {
 
 /** Cloned wheels share geometry and finish. Release each resource once. */
 export function disposeCar(car: THREE.Object3D) {
+  car.userData.disposed = true;
   const resources = new Set<
     THREE.BufferGeometry | THREE.Material | THREE.Texture
   >();

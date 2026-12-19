@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildCar, disposeCar, vehicles, type Vehicle } from '../lib/car';
 import { carLighting } from '../lib/carFinish';
 
+const choices = Object.keys(vehicles) as Vehicle[];
+
 export default function Garage({
   onClose,
   vehicle,
@@ -13,6 +15,7 @@ export default function Garage({
   vehicle: Vehicle;
   choose: (v: Vehicle) => void;
 }) {
+  const error = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -23,7 +26,7 @@ export default function Garage({
     scene.background = new THREE.Color('#121922');
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     camera.up.set(0, 0, 1);
-    camera.position.set(3.6, vehicle === 'linea' ? 5.1 : -4.8, 2.16);
+    camera.position.set(3.6, vehicle === 'rio' ? -4.8 : 5.1, 2.16);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -37,7 +40,12 @@ export default function Garage({
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.update();
     carLighting(scene);
-    const car = buildCar(vehicle);
+    if (error.current) error.current.textContent = '';
+    const car = buildCar(vehicle, () => {
+      if (error.current && car.userData.failed)
+        error.current.textContent =
+          'Corolla yüklenemedi. Geçici olarak Rio gösteriliyor. Garajı yeniden açarak deneyin.';
+    });
     scene.add(car);
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(8, 64),
@@ -103,22 +111,28 @@ export default function Garage({
     >
       <div ref={ref} className="garage-canvas" />
       <div className="garage-info">
-        <span>GARAJ / {vehicle === 'rio' ? '01' : '02'}</span>
+        <span>
+          GARAJ / {String(choices.indexOf(vehicle) + 1).padStart(2, '0')}
+        </span>
         <h2 id="garage-title">{vehicles[vehicle].name}</h2>
         <div className="plate">
           <b>TR</b>
           {vehicles[vehicle].plate}
         </div>
+        {vehicle === 'corolla' && (
+          <small>Blender Boy · CC BY-SA 4.0 · Uyarlama</small>
+        )}
+        <div ref={error} role="status" />
         <p>Döndürmek için sürükle, yaklaşmak için kaydır</p>
       </div>
       <div className="vehicle-picker">
-        {(['rio', 'linea'] as const).map((v) => (
+        {choices.map((v) => (
           <button
             key={v}
             aria-pressed={vehicle === v}
             onClick={() => choose(v)}
           >
-            <i style={{ background: v === 'rio' ? '#c5c9ce' : '#ffb514' }} />
+            <i style={{ background: vehicles[v].color }} />
             {vehicles[v].name}
           </button>
         ))}

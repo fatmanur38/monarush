@@ -505,3 +505,9 @@ kbd {
   .vehicle-picker {bottom:8px}
   .vehicle-picker button {padding:7px 4px}
 }
+
+@media (max-width: 540px) {
+  .garage .vehicle-picker button { min-width: 0; padding: 9px 3px; gap: 4px; font-size: 11px; }
+  .garage .vehicle-picker i { flex-basis: 8px; height: 8px; }
+}
+.garage-info > small { display: block; margin-top: 8px; color: #ced4e0; font-size: 12px; }
