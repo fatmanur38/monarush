@@ -1,3 +1,6 @@
+import { Planner } from './Planner';
+import { localAdapter, type Layout } from '../local';
+import { useEffect } from 'react';
 import { useState, useSyncExternalStore } from 'react';
 import type { RoomClient } from '../../lib/multiplayer';
 import './race.css';
@@ -21,10 +24,45 @@ export function Menu({
   const [settings, setSettings] = useState(false);
   const online = state.status === 'online';
   const disabled = !ready || !name.trim() || state.status === 'connecting';
+  const [link, setLink] = useState<ReturnType<typeof localAdapter>>();
+  const [layout, start] = useState<Layout>();
+  useEffect(() => () => link?.close(), [link]);
+  if (link)
+    return (
+      <div className="rush">
+        {layout ? (
+          <main className="cover">
+            <section>
+              <h2>Yerleşim hazır</h2>
+              {layout.placements.map((t) => (
+                <p key={t.slotId}>
+                  {t.kind} · {t.slotId}
+                </p>
+              ))}
+            </section>
+          </main>
+        ) : (
+          <Planner
+            link={link}
+            peerName={state.peers[0]?.name || 'Rakip'}
+            start={start}
+          />
+        )}
+        <button
+          className="exit"
+          onClick={() => {
+            setLink(undefined);
+            start(undefined);
+          }}
+        >
+          Menü
+        </button>
+      </div>
+    );
   return (
     <main className="rush cover">
       <section>
-        <small>▰ ▰ ▰  KAYSERİ  /  01</small>
+        <small>▰ ▰ ▰ KAYSERİ / 01</small>
         <h1>
           MONA<i>RUSH</i>
         </h1>
@@ -35,7 +73,7 @@ export function Menu({
               <small>ODA KODU</small>
               <h2>{state.room}</h2>
               <p>
-                {name}  /  {state.peers[0]?.name || 'Arkadaşını bekliyorsun…'}
+                {name} / {state.peers[0]?.name || 'Arkadaşını bekliyorsun…'}
               </p>
               <button onClick={room.leave}>Odadan ayrıl</button>
             </>
@@ -78,7 +116,24 @@ export function Menu({
               {state.error && <p role="alert">{state.error}</p>}
             </>
           )}
-          <button onClick={free}>Serbest sürüş  →</button>
+          <button
+            className="hot"
+            disabled={!ready || (online && !state.peers.length)}
+            onClick={() =>
+              setLink(
+                localAdapter(
+                  state.room,
+                  state.id || 'solo',
+                  state.peers[0]?.id || '',
+                ),
+              )
+            }
+          >
+            {online
+              ? 'Yarışa hazırlan · Aynı profilde iki sekme'
+              : 'Tek kişilik yarış'}
+          </button>
+          <button onClick={free}>Serbest sürüş →</button>
           <div className="pair">
             <button onClick={() => setSettings(!settings)}>Ayarlar</button>
             <button onClick={toggle}>Ses {sound ? 'açık' : 'kapalı'}</button>

@@ -125,3 +125,26 @@
     padding: 12px;
   }
 }
+.rush fieldset {
+  min-width: 0;
+  margin: 0;
+}
+.rush select {
+  display: block;
+  width: 100%;
+  color: white;
+  background: #302554;
+  padding: 10px;
+  border-radius: 5px;
+  margin-top: 6px;
+}
+.rush svg {
+  width: 100%;
+  max-height: 23vh;
+}
+.rush .exit {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 12;
+}
