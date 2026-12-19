@@ -1,3 +1,4 @@
+import type { Scene } from '../race/view/Race';
 import { Menu } from '../race/view/Menu';
 import SquareTour from './SquareTour';
 import { useEffect, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ interface Props {
 export default function City({ menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
+  const [scene,setScene] = useState<Scene>();
   const [speed, setSpeed] = useState(0);
   const [roadName, setRoadName] = useState('');
   const [drift, setDrift] = useState(0);
@@ -85,11 +87,13 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
       map.setSky({ 'sky-color': '#6cadd9', 'horizon-color': '#c7dae7', 'sky-horizon-blend': 0.21 });
       map.resize();
       stopBuildings = setupBuildings(map, local, () => controller?.state, !!district);
+      let raceMove: (()=>void) | undefined;
       const controller2 = new BikeController(
         map,
         dest.center,
         (s: BikeState) => {
           room.updateLocal(s);
+          if (raceMove) return raceMove();
           setNearSquare(!!district && Math.hypot((s.lng - 35.48785) * 87000, (s.lat - 38.7221) * 111320) < 145);
           const atLandmark =
             dest.landmark &&
@@ -101,6 +105,13 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
         district,
         dest.landmark,
       );
+      setScene(district ? {
+        bike: controller2, map,
+        onMove(fn) {
+          raceMove = fn;
+          return () => { raceMove = undefined; };
+        },
+      } : undefined);
       controller = controller2;
       controllerRef.current = controller2;
 
@@ -139,7 +150,7 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
       <div ref={ref} className="map" />
       {ready && <PeerMarkers map={ready} client={room} />}
 
-      {menu ? <Menu room={room} ready={!!ready} free={()=>setMenu(false)} sound={soundOn} toggle={toggleSound}/> : <>
+      {menu ? <Menu scene={scene} room={room} ready={!!ready} free={()=>setMenu(false)} sound={soundOn} toggle={toggleSound}/> : <>
       {!blocked && <button className="home" onClick={()=>setMenu(true)}>MONARUSH</button>}
       {!tour && (
         <div className="top-right">

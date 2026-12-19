@@ -1,3 +1,4 @@
+import { Race, type Scene } from './Race';
 import { Planner } from './Planner';
 import { localAdapter, type Layout } from '../local';
 import { useEffect } from 'react';
@@ -6,12 +7,14 @@ import type { RoomClient } from '../../lib/multiplayer';
 import './race.css';
 
 export function Menu({
+  scene,
   room,
   free,
   sound,
   toggle,
   ready,
 }: {
+  scene?: Scene;
   room: RoomClient;
   free: () => void;
   sound: boolean;
@@ -30,17 +33,16 @@ export function Menu({
   if (link)
     return (
       <div className="rush">
-        {layout ? (
-          <main className="cover">
-            <section>
-              <h2>Yerleşim hazır</h2>
-              {layout.placements.map((t) => (
-                <p key={t.slotId}>
-                  {t.kind} · {t.slotId}
-                </p>
-              ))}
-            </section>
-          </main>
+        {layout && scene ? (
+          <Race
+            layout={layout}
+            scene={scene}
+            link={link}
+            retry={() => {
+              setLink(localAdapter(state.room, link.id, link.peer));
+              start(undefined);
+            }}
+          />
         ) : (
           <Planner
             link={link}
@@ -118,7 +120,7 @@ export function Menu({
           )}
           <button
             className="hot"
-            disabled={!ready || (online && !state.peers.length)}
+            disabled={!scene || !ready || (online && !state.peers.length)}
             onClick={() =>
               setLink(
                 localAdapter(

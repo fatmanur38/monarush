@@ -148,3 +148,66 @@
   right: 12px;
   z-index: 12;
 }
+.raceHud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.raceHud > div {
+  position: absolute;
+  display: grid;
+  gap: 4px;
+  background: #0c0825e8;
+  border-left: 4px solid #844aff;
+  border-radius: 4px 14px 4px 4px;
+  padding: 12px 18px;
+}
+.raceHud strong {
+  font: italic 900 24px system-ui;
+}
+.timing {
+  top: 14px;
+  left: 2%;
+}
+.speed {
+  bottom: 6%;
+  right: 2%;
+}
+.power {
+  bottom: 6%;
+  left: 2%;
+  max-width: 45%;
+}
+.raceHud .arrow {
+  top: 4%;
+  left: calc(50% - 26px);
+  width: 52px;
+  height: 52px;
+  place-content: center;
+  background: #7238ef;
+  border: 2px solid white;
+  border-radius: 100%;
+  font-size: 32px;
+}
+.raceHud .count {
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+@media (max-width: 590px) {
+  .raceHud > div {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .raceHud strong {
+    font-size: 17px;
+  }
+  .raceHud small {
+    font-size: 9px;
+  }
+  .raceHud .arrow {
+    top: 18%;
+  }
+}
