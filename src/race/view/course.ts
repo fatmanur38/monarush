@@ -1,3 +1,5 @@
+import { pickup } from '../effects/pickups';
+import { Sparks, release } from '../effects/visuals';
 import type { Kit } from '../adapter';
 import * as T from 'three';
 import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl';
@@ -78,29 +80,25 @@ export function course(kit: Kit): CustomLayerInterface {
   }
   scene.clear();
   scene.add(...batches);
+  const particles = new Sparks();
+  scene.add(particles.mesh);
   const crates = boxes.map((p) => {
-    const g = group(p);
-    block(g, 0x4215ba, 0, 0, 0, 1.25, 1.25, 1.25);
-    for (const sign of [-1, 1]) {
-      for (const z of [-0.6, 0.6]) block(g, orange, 0, 0, z, 1.33, 1.33, 0.12);
-      for (const [w, h] of [
-        [0.8, 0.2],
-        [0.2, 0.8],
-      ]) {
-        block(g, white, 0, 0.64 * sign, 0, w, 0.06, h);
-        block(g, white, 0.64 * sign, 0, 0, 0.06, w, h);
-      }
-    }
-    return g;
+    const item = pickup();
+    item.group.position.set(p.x - gates[0].x, p.y - gates[0].y, 0);
+    scene.add(item.group);
+    return item;
   });
   const hazards: T.Group[] = [];
+  let last = 0;
   function animate() {
     const now = Date.now();
-    crates.forEach((g, i) => {
-      g.visible = kit.available[i] <= now;
-      g.rotation.z = now * 0.002 + i;
-      g.position.z = 1.32 + 0.19 * Math.sin(now * 0.004 + i);
-    });
+    const frame = performance.now();
+    const delta = last ? (frame - last) / 1000 : 0;
+    last = frame;
+    particles.update(delta);
+    crates.forEach((item, i) =>
+      item.update(now, kit.available[i], i, particles),
+    );
     kit.traps.forEach((t, i) => {
       if (!hazards[i]) {
         const g = group(t);
@@ -156,9 +154,7 @@ export function course(kit: Kit): CustomLayerInterface {
       renderer.render(scene, camera);
     },
     onRemove() {
-      batches.forEach((batch) => batch.dispose());
-      cube.dispose();
-      materials.forEach((m) => m.dispose());
+      release(scene);
       renderer.dispose();
     },
   };
