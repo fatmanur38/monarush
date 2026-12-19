@@ -10,7 +10,9 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predev": "node scripts/prepareLinea.mjs",
+    "prebuild": "node scripts/prepareLinea.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",

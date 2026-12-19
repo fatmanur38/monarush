@@ -4,6 +4,7 @@ import { attachRooms } from './server/rooms.mjs'
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/fiat_linea.glb"] } },
   plugins: [react(), {
     name: 'openworld-multiplayer',
     configureServer(server) {
