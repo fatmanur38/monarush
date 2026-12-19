@@ -119,3 +119,60 @@ test('only a matching terminal rejection unlocks a new explicit createRound', as
   assert.equal(writes(), 2);
   link.close();
 });
+
+test('wallet failures leave actions retryable without exposing RPC payloads', async () => {
+  const { link, writes } = fixture();
+  const create = link.wallet.create;
+  for (const [cause, expected] of [
+    [{ code: 4001 }, /reddedildi/],
+    [Error('Wrong wallet network'), /10143/],
+    [Error('Cüzdan hesabı değişti.'), /Hesap değişti/],
+    [Error('RPC timeout'), /RPC yanıt vermedi/],
+  ]) {
+    link.wallet.create = async () => {
+      throw Error('private calldata', { cause });
+    };
+    await link.action();
+    assert.match(link.read().error, expected);
+    assert.doesNotMatch(link.read().error, /private/);
+    assert.equal(link.mode, 'testnet');
+    assert.ok(!link.read().busy);
+    assert.equal(link.submitted, undefined);
+  }
+  link.wallet.create = create;
+  await link.action();
+  assert.equal(writes(), 1);
+  assert.deepEqual(link.read().transactions, { [first]: 'createRound' });
+  link.close();
+});
+
+test('waiting for server verification blocks duplicate lock packets and rematch clears transactions', async () => {
+  const { link, sent, receive, lobby } = fixture();
+  await link.action();
+  await link.action();
+  assert.equal(sent.filter(([, action]) => action === 'lock').length, 1);
+  receive({
+    ...lobby,
+    eventId: 'commit',
+    phase: 'commit',
+    chainRoundId: 0,
+    createdHash: first,
+  });
+  assert.equal(link.read().waitingUntil, undefined);
+  let commits = 0;
+  link.wallet.act = async () => {
+    commits++;
+    return second;
+  };
+  link.wallet.status = async () => {
+    throw Error('timeout');
+  };
+  await link.action();
+  await link.action();
+  assert.equal(commits, 1);
+  assert.equal(link.read().transactions[second], 'commit');
+  receive({ ...lobby, eventId: 'rematch', challenge: 'new', roundId: 1 });
+  assert.equal(link.read().transactions, undefined);
+  assert.equal(link.submitted, undefined);
+  link.close();
+});

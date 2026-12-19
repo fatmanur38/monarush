@@ -4,6 +4,25 @@ import type { Plan } from '../adapter';
 import { Choices } from './Planner';
 import { Race, type Scene } from './Race';
 
+function Transactions({ link }: { link: Network }) {
+  return (
+    <>
+      {Object.entries(link.read().transactions ?? {}).map(([hash, name]) => (
+        <a
+          key={hash}
+          style={{ color: 'white' }}
+          title={hash}
+          href={'https://testnet.monadscan.com/tx/' + hash}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {name} · {hash.slice(0, 10)}…{hash.slice(-6)} ↗
+        </a>
+      ))}
+    </>
+  );
+}
+
 export function NetworkRoom({
   link,
   scene,
@@ -46,6 +65,7 @@ export function NetworkRoom({
                 {r.dnf ? 'DNF' : (r.elapsedMs! / 1000).toFixed(2) + ' s'}
               </b>
             ))}
+            <Transactions link={link} />
             {link.host ? (
               <button className="hot" onClick={() => link.send('rematch')}>
                 Rövanş
@@ -93,7 +113,8 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     const timer = setInterval(() => tick(Date.now()), 200);
     return () => clearInterval(timer);
   }, []);
-  const { flags, busy, tx, verifying, error } = link.read();
+  const { flags, busy, waitingUntil, verifying, error, pollError } =
+    link.read();
   const chain = link.mode === 'testnet';
   useEffect(() => {
     if (!chain) return;
@@ -106,8 +127,25 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
     revealed: flags?.find((q) => q.id === p.id)?.revealed ?? p.revealed,
   }));
   const me = players.find((p) => p.id === link.id);
+  const waiting = (waitingUntil ?? 0) > now;
+  const disabled = busy || waiting;
+  const submitted = !!link.submitted;
   const locked = !!me?.ready || lobby.phase !== 'lobby';
   const left = Math.max(0, Math.ceil((link.deadline - now) / 1000));
+  const phase = lobby.phase;
+  const hostFirst = phase === 'resolving' && !link.host && left > 50;
+  const needsAction =
+    (phase === 'commit' && !me?.committed) ||
+    (phase === 'reveal' && me?.committed && !me?.revealed);
+  const title = {
+    lobby: 'Gizli sabotaj',
+    commit: 'Commit · Seçimini kilitle',
+    reveal: 'Reveal · Seçimini açıkla',
+    resolving: verifying ? 'Pist doğrulaması' : 'Resolve · Pisti belirle',
+    countdown: 'Geri sayım',
+    racing: 'Yarış',
+    finished: 'Bitiş',
+  }[phase];
   return (
     <div className="panel">
       <small>
@@ -131,7 +169,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
       <strong>
         {lobby.phase === 'lobby'
           ? 'Gizli sabotaj'
-          : lobby.phase + ' · ' + left + ' sn'}
+          : (chain ? title : lobby.phase) + ' · ' + left + ' sn'}
       </strong>
       {players.map((p, i) => (
         <div key={p.id}>
@@ -151,47 +189,65 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
       {chain && (
         <>
           <small>Commit 20 sn · Reveal 10 sn</small>
-          {tx && (
-            <a
-              style={{ color: 'white' }}
-              href={'https://testnet.monadscan.com/tx/' + tx}
-              target="_blank"
-              rel="noreferrer"
-            >
-              İşlem · {tx.slice(0, 12)}…
-            </a>
-          )}
-          {busy && (
-            <strong>
+          <Transactions link={link} />
+          {pollError && !error && <span role="status">{pollError}</span>}
+          {disabled && (
+            <strong role="status">
               {verifying
                 ? 'Yerleşim doğrulanıyor…'
-                : 'Cüzdan onayı veya makbuz bekleniyor…'}
+                : waiting
+                  ? 'Sunucu doğrulaması bekleniyor…'
+                  : submitted
+                    ? 'Makbuz kontrol ediliyor…'
+                    : 'Cüzdan onayı bekleniyor…'}
             </strong>
           )}
-          {lobby.phase === 'lobby' && !me?.wallet && (
-            <button disabled={busy} onClick={link.action}>
-              Cüzdan bağla ve imzala
+          {phase === 'lobby' && !me?.wallet && (
+            <button disabled={disabled} onClick={link.action}>
+              Cüzdan bağla ve oda imzasını onayla
             </button>
           )}
           {me?.wallet && <small>Cüzdan ✓ {me.wallet.slice(0, 8)}…</small>}
-          {verifying
-            ? error && (
-                <button disabled={busy} onClick={link.action}>
-                  Yerleşimi tekrar doğrula
-                </button>
-              )
-            : ((lobby.phase === 'commit' && !me?.committed) ||
-                (lobby.phase === 'reveal' && me?.committed && !me.revealed) ||
-                lobby.phase === 'resolving') && (
-                <button
-                  className="hot"
-                  disabled={busy || !left}
-                  onClick={link.action}
-                >
-                  {lobby.phase === 'resolving' ? 'Resolve' : lobby.phase} ·
-                  Cüzdanda onayla
-                </button>
-              )}
+          {verifying ? (
+            error ? (
+              <button disabled={disabled} onClick={link.action}>
+                Yerleşimi tekrar doğrula
+              </button>
+            ) : (
+              !busy && <span>Diğer oyuncuların doğrulaması bekleniyor…</span>
+            )
+          ) : phase === 'resolving' ? (
+            hostFirst ? (
+              <span>Önce oda sahibi Resolve işlemini onaylasın.</span>
+            ) : (
+              <button
+                className="hot"
+                disabled={disabled || !left}
+                onClick={link.action}
+              >
+                {submitted
+                  ? 'Resolve makbuzunu tekrar doğrula'
+                  : link.host
+                    ? 'Resolve işlemini cüzdanda onayla'
+                    : 'Oda sahibi işlem göndermediyse Resolve onayla'}
+              </button>
+            )
+          ) : needsAction ? (
+            submitted ? (
+              <span>İşlem gönderildi. Zincir onayı bekleniyor…</span>
+            ) : (
+              <button
+                className="hot"
+                disabled={disabled || !left}
+                onClick={link.action}
+              >
+                {phase === 'commit' ? 'Commit' : 'Reveal'} işlemini cüzdanda
+                onayla
+              </button>
+            )
+          ) : phase === 'reveal' && !me?.committed ? (
+            <span>Commit doğrulaması bekleniyor…</span>
+          ) : null}
         </>
       )}
       {lobby.phase === 'lobby' && (
@@ -210,11 +266,17 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
             <button
               className="hot"
               disabled={
-                busy || link.count < 2 || !lobby.players.every((p) => p.ready)
+                disabled ||
+                link.count < 2 ||
+                !lobby.players.every((p) => p.ready)
               }
               onClick={link.lock}
             >
-              {chain ? 'createRound · Cüzdanda onayla' : 'Yarışı kilitle'}
+              {chain
+                ? submitted
+                  ? 'createRound makbuzunu tekrar doğrula'
+                  : 'createRound · Cüzdanda onayla'
+                : 'Yarışı kilitle'}
             </button>
           )}
         </>

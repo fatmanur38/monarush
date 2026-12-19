@@ -1,3 +1,4 @@
+import { walletError } from './walletError.ts';
 import type { RoomClient } from '../lib/multiplayer';
 import type { Adapter, Layout, Plan } from './adapter';
 import type { Grid, Lobby, Mode, Packet, Result } from './protocol';
@@ -15,7 +16,9 @@ const proofKey = (l: Lobby) =>
 type Snapshot = {
   busy?: boolean;
   flags?: Lobby['players'];
-  tx?: string;
+  transactions?: Record<string, string>;
+  waitingUntil?: number;
+  pollError?: string;
   verifying?: boolean;
   lobby?: Lobby;
   layout?: Layout;
@@ -139,6 +142,12 @@ export class Network implements Adapter {
   get submitted() {
     return this.lobby ? this.proofs.get(proofKey(this.lobby)) : undefined;
   }
+  private record(name: string, hash: string) {
+    if (!/^0x[0-9a-f]{64}$/i.test(hash)) return;
+    this.patch({
+      transactions: { ...this.snapshot.transactions, [hash]: name },
+    });
+  }
   async poll() {
     const l = this.lobby;
     if (
@@ -152,10 +161,12 @@ export class Network implements Adapter {
     this.polling = true;
     try {
       const flags = await this.wallet.status(l);
-      if (this.lobby === l) this.patch({ flags });
+      if (this.lobby === l) this.patch({ flags, pollError: undefined });
     } catch {
-      if (this.lobby === l && !this.snapshot.error)
-        this.patch({ error: 'Zincir durumu okunamadı. Yeniden deneniyor.' });
+      if (this.lobby === l)
+        this.patch({
+          pollError: 'Zincir durumu okunamadı. Yeniden deneniyor.',
+        });
     } finally {
       this.polling = false;
     }
@@ -163,9 +174,11 @@ export class Network implements Adapter {
   action = async () => {
     const l = this.lobby;
     if (!l || this.mode !== 'testnet' || this.snapshot.busy) return;
+    if (!this.pending && (this.snapshot.waitingUntil ?? 0) > Date.now()) return;
+    const verifying = this.pending;
     const current = () =>
       this.lobby?.challenge === l.challenge && this.lobby?.phase === l.phase;
-    this.patch({ busy: true, error: undefined });
+    this.patch({ busy: true, error: undefined, waitingUntil: undefined });
     try {
       if (this.pending) {
         const g = this.pending;
@@ -190,6 +203,7 @@ export class Network implements Adapter {
         );
         if (current()) {
           this.wallet = wallet;
+          this.patch({ waitingUntil: Date.now() + 10000 });
           this.send('wallet', wallet.proof);
         }
         return;
@@ -202,24 +216,32 @@ export class Network implements Adapter {
         (await (phase === 'lobby'
           ? this.wallet.create(l)
           : this.wallet.act(l, this.plan)));
+      if (this.lobby?.challenge !== l.challenge) return;
+      this.record(
+        phase === 'lobby'
+          ? 'createRound'
+          : phase === 'resolving'
+            ? 'resolve'
+            : phase,
+        hash,
+      );
       if (!current()) return;
       this.proofs.set(key, hash);
-      this.patch({ tx: hash });
-      if (phase === 'lobby' || phase === 'resolving')
-        this.send(phase === 'lobby' ? 'lock' : 'resolved', { txHash: hash });
-      else void this.poll();
-    } catch (error) {
-      if (current())
-        this.patch({
-          error:
-            error instanceof Error
-              ? error.message.slice(0, 200)
-              : 'İşlem doğrulanamadı.',
+      if (proofKey(this.lobby) !== key)
+        return this.patch({
+          error: 'Oyuncular değişti. Güncel listeyi kontrol et.',
         });
+      if (phase === 'lobby' || phase === 'resolving') {
+        this.patch({ waitingUntil: Date.now() + 17000 });
+        this.send(phase === 'lobby' ? 'lock' : 'resolved', { txHash: hash });
+      } else void this.poll();
+    } catch (error) {
+      if (current()) this.patch({ error: walletError(error) });
     } finally {
       if (this.lobby?.challenge === l.challenge) {
         this.patch({ busy: false });
-        if (this.pending && !current()) void this.action();
+        if (this.pending && !verifying && this.lobby.phase === 'resolving')
+          void this.action();
       }
     }
   };
@@ -245,7 +267,15 @@ export class Network implements Adapter {
     this.seen.add(p.eventId);
     if (p.type === 'race:lobby') {
       this.offset = Date.now() - p.serverNowMs;
-      this.patch({ lobby: p });
+      const changed = p.phase !== l?.phase || proofKey(p) !== proofKey(l);
+      this.patch({
+        lobby: p,
+        ...(changed
+          ? { error: undefined, pollError: undefined, waitingUntil: undefined }
+          : {}),
+      });
+      if (p.createdHash && p.createdHash !== l?.createdHash)
+        this.record('createRound', p.createdHash);
       if (this.mode === 'local' && this.sealed && p.phase !== l?.phase) {
         if (p.phase === 'commit')
           this.send('commit', { digest: this.sealed.digest });
@@ -260,7 +290,8 @@ export class Network implements Adapter {
       if (l!.players.find((s) => s.id === this.id)?.dnf) return;
       if (this.mode === 'testnet') {
         this.pending = p;
-        this.patch({ verifying: true });
+        this.record('resolve', p.txHash!);
+        this.patch({ verifying: true, waitingUntil: undefined });
         void this.action();
         return;
       }
@@ -296,7 +327,12 @@ export class Network implements Adapter {
         roster: 'Oyuncu listesi değişti. Herkes hazır olduğunda tekrar dene.',
         retry: 'Makbuz henüz doğrulanamadı. Aynı işlemi tekrar doğrula.',
       };
-      this.patch({ error: errors[p.reason ?? 'retry'] });
+      this.patch({
+        waitingUntil: undefined,
+        error: p.txHash
+          ? errors[p.reason ?? 'retry']
+          : 'Cüzdan doğrulanamadı. Hesabı kontrol edip tekrar imzala.',
+      });
     } else if (p.type === 'race:finish') {
       this.patch({ results: p.standings, reason: p.reason });
     } else this.play?.(p);

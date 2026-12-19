@@ -20,10 +20,11 @@ export async function connectWallet(provider, address, lobby, id) {
   const api = adapter(address);
   await api.check();
   const [account] = await provider.request({ method: 'eth_requestAccounts' });
+  if (!account) throw Error('No account');
   const wallet = createWalletClient({
     account: getAddress(account),
     chain: monadTestnet,
-    transport: custom(provider),
+    transport: custom(provider, { retryCount: 0 }),
   });
   if ((await wallet.getChainId()) !== 10143)
     throw Error('Monad Testnet (10143) seçin.');
@@ -35,7 +36,8 @@ export async function connectWallet(provider, address, lobby, id) {
   let secret, created;
   const write = async (name, args) => {
     const [selected] = await provider.request({ method: 'eth_accounts' });
-    if (getAddress(selected) !== actor) throw Error('Cüzdan hesabı değişti.');
+    if (!selected || getAddress(selected) !== actor)
+      throw Error('Cüzdan hesabı değişti.');
     // Persist the hash before any receipt RPC can time out.
     return api.submit(wallet, name, args);
   };
