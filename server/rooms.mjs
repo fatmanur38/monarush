@@ -1,14 +1,17 @@
 import { createVehicleOwnership } from './vehicleOwnership.mjs';
+import { freeModel } from '../src/market/vehicles/catalog.ts';
 import { testnet } from './chain.mjs';
 import { Race } from './race.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
+// Paid vehicles are checked against the socket session after parsing.
+const sendVehicle = key => key === 'linea' || (key !== 'rio' && freeModel(key));
 
 export function cleanState(s, maxSpeed = 150) {
   if (!s || !['lng','lat','heading','speed','wheelAngle'].every(k => Number.isFinite(s[k]))) return null;
   if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>maxSpeed || Math.abs(s.wheelAngle)>1.6) return null;
   return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking,
-    ...(s.vehicle==="linea"?{vehicle:"linea"}:{}),
+    ...(sendVehicle(s.vehicle)?{vehicle:s.vehicle}:{}),
     ...(s.horn===true?{horn:true}:{}),...(s.flash===true?{flash:true,highBeam:s.highBeam===true}:{})};
 }
 
@@ -105,7 +108,7 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
         const host=room.players.values().next().value;
         const spawn={...(host?.state??room.spawn),speed:0,wheelAngle:0,braking:false};
         delete spawn.vehicle;
-
+        if(message.state?.vehicle !== "rio" && freeModel(message.state?.vehicle))spawn.vehicle=message.state.vehicle;
         delete spawn.horn; delete spawn.flash; delete spawn.highBeam;
         // A short gap along the road keeps the two cars visible on arrival.
         if(host){

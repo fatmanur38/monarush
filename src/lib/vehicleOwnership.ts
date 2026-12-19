@@ -3,7 +3,7 @@ import {
   validAddress,
   type Provider,
 } from '../../contracts/vehicles/chain.mjs';
-import { catalog } from '../market/vehicles/catalog.ts';
+import { catalog, freeVehicle } from '../market/vehicles/catalog.ts';
 
 export const address =
   import.meta.env?.VITE_VEHICLE_GARAGE_CONTRACT?.trim() ?? '';
@@ -112,7 +112,7 @@ export function createGarage(contract: string, chainFactory = garageChain) {
       await chain.check();
       const quotes: State['quotes'] = {};
       for (const item of catalog) {
-        if (item.vehicleId === 0) continue;
+        if (item.access === 'free') continue;
         const key = BigInt(item.vehicleId);
         const [price, owned] = await Promise.all([
           chain.price(key),
@@ -213,10 +213,10 @@ export function createGarage(contract: string, chainFactory = garageChain) {
       };
     },
     snapshot: () => state,
-    canUse: (id: number) => id === 0 || state.quotes[id]?.owned === true,
+    canUse: (id: number) => freeVehicle(id) || state.quotes[id]?.owned === true,
     select(id: number, onReset: () => void) {
-      if (id !== 0 && !state.quotes[id]?.owned) return false;
-      fallback = id === 0 ? undefined : onReset;
+      if (!freeVehicle(id) && !state.quotes[id]?.owned) return false;
+      fallback = freeVehicle(id) ? undefined : onReset;
       return true;
     },
     connect: (wallet?: Provider) => run(wallet),

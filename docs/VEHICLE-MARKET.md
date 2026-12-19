@@ -6,6 +6,12 @@
 | --- | --- | --- | --- |
 | 0 | rio · Kia Rio Sedan | Starter | Ücretsiz, cüzdansız |
 | 1 | linea · Taksi çıkması Linea | Sarı Taksi | 0.01 test MON |
+| 2 | tipo | Fiat Tipo Sedan | Ücretsiz |
+| 3 | broadway | Renault Broadway | Ücretsiz |
+| 4 | clio | Renault Clio RS Line | Ücretsiz |
+| 5 | carry | Suzuki Carry Minivan | Ücretsiz |
+| 6 | isuzu | 2006 Isuzu Elf | Ücretsiz, yerel model |
+| 7 | beetle | 1968 Volkswagen Beetle · 34 FE 397 | Ücretsiz |
 
 `src/market/vehicles/catalog.ts` istemci ve sunucu tarafından paylaşılır. Yeni bir araç için önce gerçek modeli ve kontrat fiyatını ekleyin, ardından kataloğu ve socket izin listesini güncelleyin. Mevcut yükleyici yerel GLB yoksa prosedürel Linea gösterir. Satın alma sürüş fiziğini değiştirmez. Sahiplik bu kontrat adresindeki kalıcı, devredilemeyen kayıttır. Yeni bir kontrata kendiliğinden taşınmaz.
 
@@ -17,7 +23,21 @@ Node sürümünü `.nvmrc` ile seçin. Kök dizinde `npm ci` ve `npm --prefix co
 2. Satın alma öncesi tekrar kontrol edilir. Fiyat değiştiyse yeni onay gerekir. Simülasyondan sonra yalnızca `buyVehicle(1)` için native test MON ve ağ ücreti onaylanır.
 3. İşlem hash'i Monadscan bağlantısını açar. Başarılı makbuzda hash, alıcı kontrat, gönderen ve aynı kontratın `VehiclePurchased` olayındaki hesap, araç ve fiyat eşleşmelidir. Sahiplik tekrar okununca “Aracı seç” açılır.
 4. Zaman aşımında aynı sekmede “İşlemi kontrol et” mevcut hash'i sorgular. Bekleyen hash bellektedir. Sayfa yenilendiyse yeniden bağlanıp cüzdan geçmişini kontrol edin. Ağ veya hesap değişimi yerel yetkiyi siler ve seçili taksiyi Starter'a çevirir.
-5. Mevcut App, seçim tercihini açılışta doğrudan okuyor. Garage statik import sırasında eski Linea tercihini temizler. App ileride tembel yüklemeye geçerse bu kontrolü RoomClient oluşturulmadan önce App'e taşıyın. LocalStorage hiçbir zaman sunucu kanıtı olamaz.
+5. App açılışta yalnızca modeli mevcut olan ücretsiz seçimi geri yükler. LocalStorage sahiplik kanıtı olarak kullanılmaz.
+
+## Yeni araçları sonradan ücretli açmak
+
+Katalogdaki kalıcı ID’leri koruyun. Ücretsiz araçlar için istemci kontrata sorgu yapmaz. Bir aracı ücretliye almak için önce ödeme kontratında o ID'nin fiyatını ve sahiplik kontrolünü destekleyin. Şu anki VehicleGarage yalnızca 0 ve 1 kimliklerini tanır. Ardından ilgili satırda `access` değerini `contract` yapın ve `reference` fiyat metnini güncelleyin. Ücretli seçimin sürüşe açılması için garaj sahiplik doğrulaması ister. Socket tarafında yeni ücretli araçların model anahtarı tek başına kabul edilmez. Aşağıdaki imza akışını bağlayın ve doğrulanmış araçların yayınlanmasını sağlayın. Token ödemesi için native MON dışında bir para birimi seçilirse ödeme adaptörünü ve kontratı da değiştirin.
+
+## Model kaynakları
+
+GLB dosyalarındaki üretici ve lisans bilgileri temel alındı. Garaj kaynak bağlantılarını da gösterir. Geometri sadeleştirildi, dokular sıkıştırıldı ve oyun eksenlerine uyarlandı. Orijinal dosyalar masaüstünde korunur.
+
+- Nieve5677 — [Fiat Tipo Sedan](https://sketchfab.com/3d-models/fiat-tipo-sedan-c70f3955a9cd442f8c719f8c198ec3df) ve [Renault Clio RS Line](https://sketchfab.com/3d-models/renault-clio-rs-line-52290215ad774f58a68452c20503bf28), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- ARDmation — [Renault Broadway](https://sketchfab.com/3d-models/renault-broadway-6cb18fbc481742328e71a59ed5303e62), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Çift araç sahnesinden bir araç ayrıldı.
+- ProPolyModels — [Suzuki Carry Minivan](https://sketchfab.com/3d-models/suzuki-carry-minivan-5c0007c0c6ed4d298b8c80646efa09d2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Gövdeden kopuk parçalar çıkarıldı. Ön tekerlekler düz hizalandı ve dört tekerlek kendi ekseninde hareket edecek şekilde ayrıldı.
+- ActsOfDoge — [2006 Isuzu Elf](https://sketchfab.com/3d-models/2006-isuzu-elf-a2e86b9db3ff4636a4164de55c4f430e), Sketchfab Standard. İskelet kaldırıldı. Dağıtım izni doğrulanmadığı için `src/market/vehicles/models/isuzu.local.glb` Git dışında tutulur. Yerel dosya mevcutsa **dist içine dahil edilir**. Bu derlemeyi paylaşmadan önce izinleri kontrol edin. Dosya yoksa kart gizlenir, uzaktaki araç Rio olarak çizilir.
+- Ddiaz Design — [1968 Volkswagen Beetle](https://sketchfab.com/3d-models/1968-volkswagen-beetle-969a477451ee40bb8e715ec0907d187e), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Sıkıştırılmış model aynı lisansla paylaşılır. Oyun ön ve arka tamponlara 34 FE 397 plakasını ekler. Modeli ticari kullanım veya ücretli araç planına almadan önce izin durumunu doğrulayın.
 
 ## Dağıtım
 
