@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createGameServer } from '../server/index.mjs';
+import { RoomClient } from '../src/lib/multiplayer.ts';
+import { Network } from '../src/race/network.ts';
+import { pose, point } from '../src/race/track.ts';
+import { validGrid } from '../src/race/round.ts';
+
+async function until(fn) {
+  for (let i = 0; i < 300; i++) {
+    if (fn()) return;
+    await delay(20);
+  }
+  throw Error(String(fn));
+}
+const state = (d) => ({
+  ...pose(point(d)),
+  speed: 0,
+  wheelAngle: 0,
+  braking: false,
+});
+test('two independent RoomClients race through all six gates and rematch', async (t) => {
+  const { server, multiplayer } = createGameServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  globalThis.window = {
+    location: { href: 'http://127.0.0.1:' + server.address().port },
+  };
+  const links = ['a', 'b'].map((name) => {
+    const client = new RoomClient();
+    client.updateLocal(state(0));
+    const link = new Network(client, 'local', name);
+    t.after(() => {
+      link.close();
+      client.leave();
+    });
+    return link;
+  });
+  t.after(() => {
+    multiplayer.close();
+    server.close();
+    delete globalThis.window;
+  });
+  const [a, b] = links;
+  a.client.create('a', 'local');
+  await until(() => a.lobby);
+  const code = a.client.getSnapshot().room;
+  b.client.join('b', code, 'local');
+  await until(() => links.every((l) => l.count === 2));
+  links.forEach((l) =>
+    l.prepare(true, { trapType: 1, primarySlot: 5, fallbackSlot: 10 }),
+  );
+  await until(() => a.lobby.players.every((p) => p.ready));
+  a.lock();
+  await until(() =>
+    links.every((l) => l.lobby.players.every((p) => p.committed)),
+  );
+  const race = multiplayer.rooms.get(code).race;
+  race.deadline = Date.now();
+  await until(() => links.every((l) => l.read().layout));
+  const grid = a.read().layout;
+  assert.deepEqual(grid.placements, b.read().layout.placements);
+  assert.deepEqual(grid.balances, b.read().layout.balances);
+  assert.ok(Math.abs(grid.startsAtMs - b.read().layout.startsAtMs) < 100);
+  assert.equal(
+    validGrid(
+      { ...a.lobby, phase: 'resolving' },
+      { ...grid, trackHash: 'bad' },
+    ),
+    false,
+  );
+  const cars = links.map((l) => ({ ...l.client.getLocal() }));
+  const sessions = links.map((l, i) => l.session(l.read().layout, cars[i]));
+  await until(() => sessions.every((s) => s.read().next === 1));
+  for (let d = 25; d <= 250; d += 25) {
+    await delay(210);
+    links.forEach((l, i) =>
+      l.client.updateLocal(Object.assign(cars[i], state(d))),
+    );
+    await delay(125);
+    if (d === 25) {
+      sessions.forEach((s, i) => s.move(cars[i], Date.now()));
+      await until(() => sessions.every((s) => s.kit.available[0] > Date.now()));
+      const owners = sessions.filter((s) => s.kit.read(Date.now()).item);
+      assert.equal(owners.length, 1);
+      owners[0].kit.key('KeyF');
+      await until(() => owners[0].kit.read(Date.now()).used === 1);
+      sessions[0].kit.key('ShiftLeft');
+      await until(
+        () =>
+          sessions[0].kit.read(Date.now()).energy === grid.balances[a.id] - 15,
+      );
+    }
+    if (d === 200)
+      for (const s of sessions) {
+        assert.equal(s.read().next, 5);
+        assert.equal(s.read().finish, 0);
+      }
+  }
+  await until(() => links.every((l) => l.read().results));
+  assert.deepEqual(a.read().results, b.read().results);
+  for (const s of sessions) {
+    assert.equal(s.read().next, 6);
+    assert.ok(s.read().finish);
+    s.close();
+  }
+  a.send('rematch');
+  await until(() =>
+    links.every(
+      (l) => l.lobby.roundId === 1 && l.count === 2 && !l.read().layout,
+    ),
+  );
+  b.client.leave();
+  await until(() => a.count === 1);
+});
