@@ -61,6 +61,7 @@ export function Race({
       });
     };
     reset();
+    if (link.network) bike.acceptGrid();
     let previous = { ...s };
     map.addLayer(course(kit));
     function key(e: KeyboardEvent) {
@@ -68,6 +69,7 @@ export function Race({
       kit.key(e.code);
       if (e.code === 'KeyR') {
         e.stopImmediatePropagation();
+        if (link.network) return;
         reset();
         previous = { ...s };
       }
@@ -137,9 +139,13 @@ export function Race({
           {link.peer && (
             <p>Rakip · {hud.other ? seconds(hud.other) : 'Bekleniyor'}</p>
           )}
-          <button className="hot" onClick={retry}>
-            Rövanş
-          </button>
+          {link.network ? (
+            <p>Diğer oyuncular bekleniyor…</p>
+          ) : (
+            <button className="hot" onClick={retry}>
+              Rövanş
+            </button>
+          )}
         </section>
       </main>
     );
@@ -180,7 +186,7 @@ export function Race({
         <small>{hud.notice || 'F · ' + (hud.item || 'Kutu bekleniyor')}</small>
         {hud.shield && ' ◈ Kalkan aktif'}
         <b>Shift · Nitro {hud.wait ? hud.wait + ' sn' : '−15'}</b>Space drift ·
-        R son kapı
+        {link.network ? 'R kapalı' : 'R son kapı'}
       </div>
     </div>
   );

@@ -78,6 +78,14 @@ export class BikeController {
     this.onMove?.(this.state);
   };
 
+  // The grid is already on the road. A fresh road snap would merge lanes.
+  acceptGrid() {
+    this.snapped = true;
+    this.cameraHeading = this.state.heading;
+    this.camera.reset();
+    this.onMove?.(this.state);
+  }
+
   private alignToRoad() {
     const s = this.state;
     const snap = this.road.snap(s.lng, s.lat);

@@ -50,6 +50,7 @@ export interface Session {
   close: () => void;
 }
 export interface Adapter {
+  network?: boolean;
   count: number;
   deadline: number;
   spawn: Pos;
