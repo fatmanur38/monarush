@@ -1,6 +1,7 @@
+import { buildDriver } from './roachDriver';
 import * as THREE from 'three';
-import { badgeMap, contactShadow, grilleMap, lensMap, plateMap } from './carFinish';
-import { batch, border, mix, seam, solid, surface, type Point, type Surface } from './carMesh';
+import { badgeMap, contactShadow, headlightBeams, grilleMap, lensMap, plateMap } from './carFinish';
+import { batch, border, mix, rollingWindow, seam, solid, surface, type Point, type Surface } from './carMesh';
 
 const square = (x: number) => x*x;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -120,6 +121,7 @@ export function buildCar() {
 
   // Each station gives longitudinal position, edge height and half-width.
   // Glass and pillars share the same bowed roof and window edges.
+  let lowerWindow!: (fraction: number) => void;
   const stations = [
     [-1.59,0.986,0.794],[-1.46,1.079,0.774],[-1.08,1.368,0.657],
     [-0.95,1.427,0.627],[-0.77,1.457,0.606],[-0.35,1.47,0.607],
@@ -152,7 +154,9 @@ export function buildCar() {
     }
     for (const [a,b] of [[1.52,5.05],[5.35,8.56]]) {
       const pane: Surface = (u,v) => pillar(mix(a,b,u),mix(0.067,0.93,v));
-      surface(car,glass,32,8,pane);
+      const columns = 32;
+      const window = surface(car,glass,columns,8,pane);
+      if (side === -1 && a === 5.35) lowerWindow = rollingWindow(window, columns);
       border(car,black,pane,0.011);
       for (const v0 of [0,0.93]) surface(car,paint,32,2,(u,v)=>pillar(mix(a,b,u),v0+v*0.07));
     }
@@ -305,7 +309,18 @@ export function buildCar() {
       unit.position.set(side*0.746,y,0.324); car.add(unit);
     }
   }
-  return car;
+  const driver = buildDriver(lowerWindow);
+  driver.root.position.set(-0.36, 0.075, 1.005);
+  car.add(driver.root);
+  const beams = headlightBeams();
+  car.add(beams);
+  const dim = lens[1].emissiveIntensity;
+  function updateSignals(state: { horn?: boolean; flash?: boolean; highBeam?: boolean }, dt: number) {
+    beams.visible = !!state.highBeam;
+    lens[1].emissiveIntensity = state.highBeam ? 5.2 : dim;
+    return driver.update(!!state.horn, dt, !!state.flash);
+  }
+  return Object.assign(car, { driver, updateSignals });
 }
 
 /** Cloned wheels share geometry and finish. Release each resource once. */

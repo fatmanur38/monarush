@@ -2,6 +2,7 @@ import { inCentre, type District } from './district';
 import type { Map as MlMap } from 'maplibre-gl';
 import { ChaseCamera } from './chaseCamera';
 import { RoadNetwork } from './roads';
+import { HeadlightFlash } from './headlightFlash';
 import { EngineSound } from './engineSound';
 import { drive, driftAngle, MAX_SPEED, slideAlongEdge, stopped, type Motion } from './drivePhysics';
 
@@ -9,6 +10,9 @@ export interface BikeState extends Motion {
   lng: number;
   lat: number;
   street?: string;
+  horn: boolean;
+  flash: boolean;
+  highBeam: boolean;
 }
 
 const M_PER_DEG_LAT = 111_320;
@@ -18,6 +22,8 @@ const DRIVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowle
 
 export class BikeController {
   state: BikeState;
+  private headlights = new HeadlightFlash();
+  private hornInputs = new Set<string>();
   private keys = new Set<string>();
   private raf = 0;
   private last = 0;
@@ -44,17 +50,52 @@ export class BikeController {
     this.map = map;
     this.camera = new ChaseCamera(map);
     this.onMove = onMove;
-    this.state = { lng: start[0], lat: start[1], ...stopped() };
+    this.state = { lng: start[0], lat: start[1], horn: false, flash: false, highBeam: false, ...stopped() };
   }
 
   setSoundEnabled(on: boolean) {
     this.engine.setEnabled(on);
   }
 
+  setHorn(source: string, down: boolean) {
+    if (this.paused && down) return;
+    if (down) this.hornInputs.add(source);
+    else this.hornInputs.delete(source);
+    const held = this.hornInputs.size > 0;
+    if (this.state.horn === held) return;
+    this.state.horn = held;
+    this.engine.setHorn(held);
+    this.map.triggerRepaint();
+  }
+
+  setFlash(source: string, down: boolean) {
+    if (this.paused) return;
+    const now = performance.now();
+    this.headlights.set(source, down, now);
+    this.updateFlash(now);
+  }
+
+  private updateFlash(now: number) {
+    const { flash, highBeam } = this.headlights.sample(now);
+    if (flash === this.state.flash && highBeam === this.state.highBeam) return;
+    this.state.flash = flash;
+    this.state.highBeam = highBeam;
+    this.map.triggerRepaint();
+  }
+
+  nearbyHorn(level: number) {
+    this.engine.setNearbyHorn(this.paused || document.hidden ? 0 : level);
+  }
+
+  private onVisibility = () => {
+    if (document.hidden) this.halt();
+  };
+
   start() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.halt);
+    document.addEventListener('visibilitychange', this.onVisibility);
     this.last = performance.now();
     this.loop(this.last);
   }
@@ -63,6 +104,7 @@ export class BikeController {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.halt);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     cancelAnimationFrame(this.raf);
     this.keys.clear();
     this.camera.dispose();
@@ -71,6 +113,12 @@ export class BikeController {
 
   private halt = () => {
     this.keys.clear();
+    this.hornInputs.clear();
+    this.headlights.reset();
+    this.state.flash = this.state.highBeam = false;
+    this.state.horn = false;
+    this.engine.setHorn(false);
+    this.engine.setNearbyHorn(0);
     this.elapsed = 0;
     Object.assign(this.state, stopped(this.state.heading));
     this.map.triggerRepaint();
@@ -107,6 +155,16 @@ export class BikeController {
     if (this.paused || e.ctrlKey || e.metaKey || e.altKey ||
       e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     const k = e.key.toLowerCase();
+    if (k === 'f' || k === 'l') {
+      e.preventDefault();
+      if (!e.repeat) this.setFlash(k, true);
+      return;
+    }
+    if (k === 'h') {
+      e.preventDefault();
+      if (!e.repeat) this.setHorn('keyboard', true);
+      return;
+    }
     if (!DRIVE_KEYS.has(k)) return;
     e.preventDefault();
     if (k === 'v') return this.camera.reset();
@@ -122,6 +180,8 @@ export class BikeController {
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
+    if (['f','l'].includes(e.key.toLowerCase())) this.setFlash(e.key.toLowerCase(), false);
+    if (e.key.toLowerCase() === 'h') this.setHorn('keyboard', false);
     this.keys.delete(e.key.toLowerCase());
   };
 
@@ -132,7 +192,10 @@ export class BikeController {
   private loop = (now: number) => {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
-    if (!this.paused) this.step(dt);
+    if (!this.paused) {
+      if (this.state.flash) this.updateFlash(now);
+      this.step(dt);
+    }
     this.raf = requestAnimationFrame(this.loop);
   };
 

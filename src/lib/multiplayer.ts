@@ -6,6 +6,9 @@ export interface PlayerState {
   speed: number;
   wheelAngle: number;
   braking: boolean;
+  horn?: boolean;
+  flash?: boolean;
+  highBeam?: boolean;
 }
 export interface Peer {
   id: string;
@@ -138,6 +141,7 @@ export class RoomClient {
       speed: state.speed,
       wheelAngle: state.wheelAngle,
       braking: state.braking,
+      horn: !!state.horn, flash: !!state.flash, highBeam: !!state.highBeam,
     };
   };
   getLocal = () => this.local;

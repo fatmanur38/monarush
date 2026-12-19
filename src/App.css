@@ -418,3 +418,54 @@ kbd {
   .multiplayer-toggle { font-size: 12px; padding: 8px 10px; }
   .room-panel { bottom: 44px; max-height: calc(100dvh - 180px); }
 }
+.vehicle-signals {
+  position: absolute;
+  bottom: 91px;
+  right: 18px;
+  z-index: 12;
+  display: grid;
+  gap: 8px;
+}
+.vehicle-signals button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  background: #111a28e8;
+  color: #fff;
+  border: 1px solid #ffffff47;
+  border-radius: 22px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.horn-btn svg { color: #ffc575; }
+.horn-btn:hover { border-color: #ffc575; }
+.horn-btn[aria-pressed="true"] {
+  background: #c34228;
+  border-color: #ffd8a1;
+  box-shadow: 0 0 0 4px #ff7e422e;
+}
+.flash-btn svg { color: #92d9ff; }
+.flash-btn:hover { border-color: #92d9ff; }
+.flash-btn[aria-pressed="true"] {
+  background: #1159ae;
+  border-color: #bce6ff;
+  box-shadow: 0 0 0 4px #3c9fff36;
+}
+.vehicle-signals button[aria-pressed="true"] svg { color: white; }
+@media (max-width: 740px) {
+  .vehicle-signals { right: 12px; bottom: 235px; }
+  .vehicle-signals button { padding: 9px 10px; }
+  .vehicle-signals kbd { display: none; }
+}
+@media (max-height: 560px) {
+  .vehicle-signals { bottom: 105px; }
+}

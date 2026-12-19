@@ -3,12 +3,14 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import { buildCar, disposeCar } from './car';
 import type { RoomClient, PlayerState } from './multiplayer';
 
-type RemoteCar={car:THREE.Group;wheels:THREE.Object3D[];state:PlayerState;brake?:THREE.MeshStandardMaterial};
+type RemoteCar={car:ReturnType<typeof buildCar>;wheels:THREE.Object3D[];state:PlayerState;brake?:THREE.MeshStandardMaterial};
 export class RemoteCars {
+  hornLevel = 0;
   private cars=new Map<string,RemoteCar>();
   constructor(privateClient:RoomClient){this.client=privateClient;}
   private client:RoomClient;
   update(scene:THREE.Scene,origin:MercatorCoordinate,scale:number,dt:number){
+    this.hornLevel = 0;
     const peers=this.client.getSnapshot().peers;
     for(const [id,item] of this.cars){if(!peers.some(p=>p.id===id)){scene.remove(item.car);disposeCar(item.car);this.cars.delete(id);}}
     for(const peer of peers){
@@ -29,9 +31,12 @@ export class RemoteCars {
       const angle=target.heading-s.heading;s.heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*t;
       const coordinate=MercatorCoordinate.fromLngLat([s.lng,s.lat],0);
       const x=(coordinate.x-origin.x)/scale,y=-(coordinate.y-origin.y)/scale;
-      item.car.visible=Math.hypot(x,y)<2000;
+      const distance = Math.hypot(x,y);
+      item.car.visible=distance<2000;
+      if (target.horn) this.hornLevel = Math.max(this.hornLevel, 1 - distance / 65);
       item.car.position.set(x,y,0);item.car.rotation.z=-s.heading;
       for(const w of item.wheels){if(w.position.y>0)w.rotation.z=-target.wheelAngle;w.rotation.x-=target.speed*dt/.325;}
+      item.car.updateSignals(target,dt);
       if(item.brake)item.brake.emissiveIntensity=target.braking?2.8:.35;
     }
     return this.cars.size>0;

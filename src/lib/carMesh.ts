@@ -28,6 +28,19 @@ export function surface(parent: THREE.Group, mat: THREE.Material, cols: number, 
   return m;
 }
 
+/** Collapse a gridded surface towards its bottom row without moving the frame. */
+export function rollingWindow(pane: THREE.Mesh, columns: number) {
+  const pos = pane.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const bottom = pos.clone();
+  for (let i = 0; i < pos.count; i++) bottom.copyAt(i, pos, i % (columns + 1));
+  pane.geometry.morphAttributes.position = [bottom];
+  pane.updateMorphTargets();
+  return (fraction: number) => {
+    pane.morphTargetInfluences![0] = fraction;
+    pane.visible = fraction < 1;
+  };
+}
+
 export function solid(parent: THREE.Group, mat: THREE.Material, size: Point, at: Point, bevel = 0) {
   const geometry = bevel ? new RoundedBoxGeometry(...size, 2, bevel) : new THREE.BoxGeometry(...size);
   const mesh = new THREE.Mesh(geometry, mat);

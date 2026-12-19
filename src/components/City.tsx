@@ -29,6 +29,8 @@ interface Props {
 export default function City({ menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
+  const [honking,setHonking]=useState(false);
+  const [flashing,setFlashing]=useState(false);
   const [scene,setScene] = useState<Scene>();
   const [speed, setSpeed] = useState(0);
   const [roadName, setRoadName] = useState('');
@@ -93,6 +95,7 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
         dest.center,
         (s: BikeState) => {
           room.updateLocal(s);
+          setHonking(s.horn); setFlashing(s.flash);
           if (raceMove) return raceMove();
           setNearSquare(!!district && Math.hypot((s.lng - 35.48785) * 87000, (s.lat - 38.7221) * 111320) < 145);
           const atLandmark =
@@ -138,7 +141,7 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
       disposed = true;
       onMapReady(null);
       stopBuildings?.();
-      if (controller) room.updateLocal({ ...controller.state, speed: 0, wheelAngle: 0, braking: false });
+      if (controller) room.updateLocal({ ...controller.state, speed: 0, wheelAngle: 0, braking: false, horn:false,flash:false,highBeam:false });
       controller?.stop();
       controllerRef.current = null;
       map.remove();
@@ -169,7 +172,7 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
             </button>
           )}
           {ready && (
-            <button className="sound-btn" onClick={toggleSound} title="Toggle engine sound">
+            <button className="sound-btn" onClick={toggleSound} title="Motor ve korna sesi">
               {soundOn ? '🔊' : '🔇'}
             </button>
           )}
@@ -202,6 +205,16 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
         </div>
       )}
 
+      {ready && !blocked && (
+        <div className="vehicle-signals">
+          <SignalButton
+            flash
+            active={flashing}
+            onHold={(source, down) => controllerRef.current?.setFlash(source, down)}
+          />
+          <SignalButton active={honking} onHold={(source, down) => controllerRef.current?.setHorn(source, down)} />
+        </div>
+      )}
       {ready && tour && !paused && <SquareTour map={ready} onClose={() => setTour(false)} />}
       {ready && !tour && (
         <div className="hud hud-bottom">
@@ -252,5 +265,73 @@ export default function City({ menu, setMenu, dest, onBack, onSelect, paused, on
       )}
       </>}
     </div>
+  );
+}
+
+function SignalButton({
+  flash = false,
+  active,
+  onHold,
+}: {
+  flash?: boolean;
+  active: boolean;
+  onHold: (source: string, down: boolean) => void;
+}) {
+  const label = flash ? 'Selektör' : 'Korna';
+  const shortcut = flash ? 'F' : 'H';
+  return (
+    <button
+      className={flash ? 'flash-btn' : 'horn-btn'}
+      aria-label={label}
+      aria-keyshortcuts={shortcut}
+      aria-pressed={active}
+      title={
+        flash
+          ? 'Selektör · F ile çift yak, tekrarlamak için basılı tut'
+          : 'Korna · H tuşunu veya düğmeyi basılı tut'
+      }
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onHold(String(e.pointerId), true);
+      }}
+      onPointerUp={(e) => onHold(String(e.pointerId), false)}
+      onPointerCancel={(e) => onHold(String(e.pointerId), false)}
+      onLostPointerCapture={(e) => onHold(String(e.pointerId), false)}
+      onKeyDown={(e) => {
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) onHold(e.key, true);
+      }}
+      onKeyUp={(e) => {
+        if (e.key === ' ' || e.key === 'Enter') onHold(e.key, false);
+      }}
+      onBlur={() => {
+        onHold(' ', false);
+        onHold('Enter', false);
+      }}
+    >
+      <svg
+        viewBox="0 0 28 24"
+        width="24"
+        height="21"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {flash ? (
+          <path d="M15 4Q26 4 26 12T15 20H13Q9 12 13 4ZM8 6H2M7 10H1M7 14H1M8 18H2" />
+        ) : (
+          <path d="M4 9h5l7-5v16l-7-5H4zM5 15v3a3 3 0 0 0 6 0v-1M20 8q4 4 0 8M23 4q8 8 0 16" />
+        )}
+      </svg>
+      <kbd>{shortcut}</kbd> {label}
+    </button>
   );
 }

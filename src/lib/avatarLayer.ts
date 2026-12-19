@@ -36,18 +36,22 @@ export class AvatarLayer implements CustomLayerInterface {
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera = new THREE.Camera();
-  private car!: THREE.Group;
+  private car!: ReturnType<typeof buildCar>;
   private wheels: THREE.Object3D[] = [];
   private brakeLight?: THREE.MeshStandardMaterial;
   private tracks = new TyreTracks();
   private controller: BikeController;
   private lastFrame = 0;
   private remotes?: RemoteCars;
+  private unsubscribe?: () => void;
 
   constructor(controller: BikeController, district?: District, room?: RoomClient) {
     this.district = district;
     this.controller = controller;
-    if (room) this.remotes = new RemoteCars(room);
+    if (room) {
+      this.remotes = new RemoteCars(room);
+      this.unsubscribe = room.subscribe(() => this.map?.triggerRepaint());
+    }
   }
 
   onAdd(map: MlMap, gl: WebGLRenderingContext | WebGL2RenderingContext) {
@@ -90,7 +94,6 @@ export class AvatarLayer implements CustomLayerInterface {
     const now = performance.now();
     const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.05) : 0;
     this.lastFrame = now;
-    const hasPeers = this.remotes?.update(this.scene, mc, scale, dt);
     this.tracks.update(mc, scale, s.heading, driftAngle(s) > 0, now);
     for (const w of this.wheels) {
       const front = w.position.y > 0;
@@ -115,6 +118,9 @@ export class AvatarLayer implements CustomLayerInterface {
     this.camera.projectionMatrix.multiplyMatrices(clip,this.camera.matrixWorld);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
 
+    const active = this.car.updateSignals(s, dt);
+    const hasPeers = this.remotes?.update(this.scene, mc, scale, dt);
+    this.controller.nearbyHorn(this.remotes?.hornLevel ?? 0);
     this.renderer.resetState();
     // A tall facade between the chase camera and the car can hide the player.
     // The avatar is the final layer, so keep depth testing local to its mesh.
@@ -124,10 +130,11 @@ export class AvatarLayer implements CustomLayerInterface {
       this.renderer.clearDepth();
     }
     this.renderer.render(this.scene, this.camera);
-    if (s.speed || this.tracks.mesh.visible || hasPeers) this.map.triggerRepaint();
+    if (active || s.speed || this.tracks.mesh.visible || hasPeers) this.map.triggerRepaint();
   }
 
   onRemove() {
+    this.unsubscribe?.();
     this.remotes?.dispose();
     this.streets?.dispose();
     disposeCar(this.car);

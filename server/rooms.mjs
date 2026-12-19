@@ -6,7 +6,8 @@ import { WebSocketServer, WebSocket } from 'ws';
 export function cleanState(s) {
   if (!s || !['lng','lat','heading','speed','wheelAngle'].every(k => Number.isFinite(s[k]))) return null;
   if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>150 || Math.abs(s.wheelAngle)>1.6) return null;
-  return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking};
+  return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking,
+    ...(s.horn===true?{horn:true}:{}),...(s.flash===true?{flash:true,highBeam:s.highBeam===true}:{})};
 }
 
 function originList(value = '') {
@@ -93,6 +94,7 @@ export function attachRooms(server, { heartbeatMs = 15000, roomTtlMs = 60000 } =
         if(room.race && room.race.phase!=='lobby')return reject(ws,'Yarış kilitlendi.');
         const host=room.players.values().next().value;
         const spawn={...(host?.state??room.spawn),speed:0,wheelAngle:0,braking:false};
+        delete spawn.horn; delete spawn.flash; delete spawn.highBeam;
         // A short gap along the road keeps the two cars visible on arrival.
         if(host){
           const separated={...spawn,lat:spawn.lat-8*room.players.size*Math.cos(spawn.heading)/111320,lng:spawn.lng-8*room.players.size*Math.sin(spawn.heading)/(111320*Math.cos(spawn.lat*Math.PI/180))};

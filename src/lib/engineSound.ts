@@ -17,6 +17,9 @@ export class EngineSound {
   private gain: GainNode | null = null;
   private filter: BiquadFilterNode | null = null;
   private tyreGain: GainNode | null = null;
+  private hornGain: GainNode | null = null;
+  private held = false;
+  private nearbyHorn = 0;
   private enabled = true;
   private lastRpm = 0.28;
 
@@ -93,7 +96,21 @@ export class EngineSound {
       tyres.connect(squeal).connect(this.tyreGain).connect(ctx.destination);
       tyres.start();
 
+      // A pair of brass reeds, with enough harmonics to carry over the engine.
+      const horn = ctx.createGain();
+      horn.gain.value = 0;
+      const wave = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, .74, .49, .26, .14, .09]));
+      for (const frequency of [405, 502]) {
+        const reed = ctx.createOscillator();
+        reed.setPeriodicWave(wave);
+        reed.frequency.value = frequency;
+        reed.connect(horn);
+        reed.start();
+      }
+      horn.connect(ctx.destination);
+      this.hornGain = horn;
       this.ctx = ctx;
+      this.applyHorn();
       this.src = src;
       this.gain = gain;
       this.filter = filter;
@@ -103,9 +120,29 @@ export class EngineSound {
     }
   }
 
+  private applyHorn() {
+    if (!this.ctx || !this.hornGain) return;
+    const level = this.enabled ? (this.held ? .165 : .11 * this.nearbyHorn) : 0;
+    this.hornGain.gain.setTargetAtTime(level, this.ctx.currentTime, level ? .009 : .023);
+  }
+
+  setHorn(held: boolean) {
+    this.held = held;
+    if (held && this.enabled) this.ensureStarted();
+    this.applyHorn();
+  }
+
+  setNearbyHorn(level: number) {
+    if (Math.abs(this.nearbyHorn - level) < .01 && level !== 0) return;
+    if (this.nearbyHorn === level) return;
+    this.nearbyHorn = level;
+    this.applyHorn();
+  }
+
   setEnabled(on: boolean) {
     this.enabled = on;
     if (on) this.ensureStarted();
+    this.applyHorn();
     if (!on && this.ctx && this.gain) {
       this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
       this.tyreGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
@@ -154,6 +191,6 @@ export class EngineSound {
     } catch {
       // ignore
     }
-    this.ctx = this.src = this.gain = this.tyreGain = this.filter = null;
+    this.ctx = this.src = this.hornGain = this.gain = this.tyreGain = this.filter = null;
   }
 }

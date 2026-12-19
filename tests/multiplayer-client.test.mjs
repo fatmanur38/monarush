@@ -53,3 +53,21 @@ test('missing-room response stays an error until the player chooses a new action
   await new Promise(r=>setTimeout(r,50));assert.equal(a.getSnapshot().status,'error');
   a.create('A');await wait(a,s=>s.status==='online');
 });
+test('signals reach peers, clear on release and are never inherited at spawn', async t => {
+  const {a,b,rooms} = await fixture(t);
+  a.create('A');
+  const host = await wait(a, s => s.status === 'online');
+  a.updateLocal({...state, horn: true, flash: true, highBeam: true});
+  const player = rooms.rooms.get(host.room).players.get(host.id);
+  const received = once(player.ws, 'message');
+  await received;
+  b.join('B', host.room);
+  const guest = await wait(b, s => s.status === 'online');
+  assert.equal(guest.peers[0].state.horn, true);
+  assert.ok(guest.peers[0].state.flash && guest.peers[0].state.highBeam);
+  assert.ok(!guest.spawn.horn && !guest.spawn.flash && !guest.spawn.highBeam);
+  a.updateLocal({...state, horn: true, flash: true, highBeam: false});
+  await wait(b, s => s.peers[0].state.flash && !s.peers[0].state.highBeam);
+  a.updateLocal({...state, horn: false});
+  await wait(b, s => !s.peers[0].state.horn && !s.peers[0].state.flash);
+});

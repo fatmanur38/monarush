@@ -132,3 +132,31 @@ export function lensMap(front: boolean) {
     c.fillRect(0, 8, 512, 7);
   });
 }
+
+// The streets use baked colours. Project a soft pair of light pools onto
+// the road so a flash also reads from the chase camera.
+export function headlightBeams() {
+  const map = texture(256, 256, (ctx) => {
+    for (let y = 0; y < 256; y++) {
+      const t = 1 - y / 255;
+      const width = 11 + 64 * t;
+      const alpha = Math.min(1, t * 10) * (1 - t) ** 1.6;
+      for (const s of [-1, 1]) {
+        const x = 128 + s * (23 + t * 20);
+        const band = ctx.createLinearGradient(x - width, 0, x + width, 0);
+        band.addColorStop(0, 'transparent');
+        band.addColorStop(.5, `rgba(239,247,255,${alpha})`);
+        band.addColorStop(1, 'transparent');
+        ctx.fillStyle = band;
+        ctx.fillRect(0, y, 256, 1);
+      }
+    }
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 10), new THREE.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .52,
+  }));
+  mesh.position.set(0, 7.06, .017);
+  mesh.name = 'high-beams';
+  mesh.visible = false;
+  return mesh;
+}

@@ -65,6 +65,7 @@ export function Race({
     let previous = { ...s };
     map.addLayer(course(kit));
     function key(e: KeyboardEvent) {
+      if (e.code === 'KeyF') e.stopImmediatePropagation();
       if (!running || e.repeat) return;
       kit.key(e.code);
       if (e.code === 'KeyR') {
@@ -185,7 +186,7 @@ export function Race({
       <div className="power">
         <small>{hud.notice || 'F · ' + (hud.item || 'Kutu bekleniyor')}</small>
         {hud.shield && ' ◈ Kalkan aktif'}
-        <b>Shift · Nitro {hud.wait ? hud.wait + ' sn' : '−15'}</b>Space drift ·
+        <b>Shift · Nitro {hud.wait ? hud.wait + ' sn' : '−15'}</b>H korna · L selektör · Space drift · 
         {link.network ? 'R kapalı' : 'R son kapı'}
       </div>
     </div>
