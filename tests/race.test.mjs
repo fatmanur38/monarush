@@ -292,3 +292,26 @@ test('explicit testnet joins cannot silently enter a local race', async (t) => {
   assert.equal((await join({ room: local.room, mode: 'testnet' })).type, 'error')
   assert.equal((await join({ create: true, mode: 'testNet', state })).type, 'error')
 })
+
+test('frontend examples match the wire budget, shared track and local commitment', async () => {
+  const { default: messages } = await import('../server/race-examples.json', { with: { type: 'json' } })
+  const seen = new Set()
+  for (const m of Object.values(messages)) {
+    assert.ok(Buffer.byteLength(JSON.stringify(m)) <= 2048)
+    if (!m.type.startsWith('race:')) continue
+    assert.equal(m.version, 1)
+    assert.equal(m.roundId, messages.lobby.roundId)
+    assert.ok(m.eventId && !seen.has(m.eventId))
+    seen.add(m.eventId)
+    if (m.trackHash) assert.equal(m.trackHash, trackHash)
+  }
+  const { trapType, primarySlot, fallbackSlot, salt } = messages.reveal
+  assert.equal(messages.commit.digest, hash([
+    messages.lobby.roundId, trackHash, messages.welcome.id,
+    trapType, primarySlot, fallbackSlot, salt,
+  ]))
+  const { start, r, events } = fixture()
+  start(null)
+  assert.ok(r.pose('A', messages.state.state))
+  assert.equal(events.at(-1).nextGate, messages.progress.nextGate)
+})

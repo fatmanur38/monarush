@@ -1,13 +1,58 @@
-# Sivas v1
+# Sivas v1 · WebSocket integration
 
-Use join with create=true and race=true for four seats. Keep ordinary join and state poses. Read track.json (Sivas Bulvarı segment derived from public/kayseri-centre.json © OpenStreetMap contributors, ODbL). Distances in metres east/north from origin, 111320 per degree latitude, longitude scaled by cos(origin latitude). Gates and boxes are distances along direction from startMeters. Offset positive left. Gate IDs 1–6, box IDs 0–2, slotId = 3*(gateId-1)+area (0–2), gates 1 and 6 protected. Trap types 1 mine, 2 ice, 3 barrier. Track hash is SHA256 of compact JSON in file key order.
+Connect to the same origin at `/multiplayer`. [race-examples.json](race-examples.json) contains full JSON messages keyed by the example names below. Send one value at a time, never the outer object. These are snapshots of different phases, not a replay script. IDs, signature, wallets, salt, transaction hashes and timestamps are illustrative. Never reuse the example salt. [layout.json](layout.json) is a separate four-seat fixture.
 
-Every race message includes version 1, type, numeric roundId from race:lobby and unique string eventId. Times are Unix milliseconds. Local mode must show YEREL SİMÜLASYON.
+## Join and identity
 
-- race:ready {ready,trackId}, first seat sends race:lock when all ready.
-- race:lobby {phase,players,trackId,deadline,serverNowMs} on transitions.
-- Local race:commit {digest} then race:reveal {trapType,primarySlot,fallbackSlot,salt}. SHA256 hex with 0x prefix of JSON.stringify([roundId,trackHash,playerId,trapType,primarySlot,fallbackSlot,salt]), random 32 byte hex salt with 0x. Never send salt before reveal. Contract mode uses ABI instead.
-- Check race:layout (see layout.json), send race:ack {trackHash} only after verification. Spawn at startMeters. race:start {startsAtMs,serverNowMs}.
-- race:pickup {boxId}, race:use {itemId} or itemId "nitro" for Shift. Listen to race:inventory, race:effect, race:progress and race:finish per docs/ARCHITECTURE.md. Host sends race:rematch after finished.
+| Example | Direction | Contract |
+| --- | --- | --- |
+| createLocal, createTestnet | client → server | `join`, create=true, race=true, name, state and explicit mode. Display **YEREL SİMÜLASYON** for local. Testnet requires server MONAD_CONTRACT. |
+| join | client → server | Send the eight-digit hex room code, name, race=true and desired mode. Change the example mode to testnet for a testnet room. A mismatched explicit mode fails. |
+| welcome | server → client | Save id and room. players contains names and poses. Track joined.player, state.id/state.state and left.id for peer changes. |
+| state | client → server | Send at 10 Hz. lng/lat in degrees, heading clockwise from north and wheelAngle in radians, signed speed in m/s, boolean braking. |
 
-race:box carries boxId, playerId and respawnsAtMs. race:inventory carries playerId, energy, shield, nitroAt and item (null or {itemId,kind}). Kinds are bomb, shield and boost. race:effect may carry mine, ice, barrier, absorbed, bomb or nitro. Send state at 10 Hz, first racing pose within 8 m of the start. nextGate is the 1-based ID of the next required gate. It starts at 1. The first accepted racing pose (within 8 m of start, lateral offset at most 5 m, movement credit applies) counts gate 1 once and emits nextGate 2. Forward crossings of gates 2–6 emit 3–7. Only 7 means finished. Results are ordered by server arrival with DNF entries last. See ../contracts/README.md for testnet messages and receipt checks.
+Join within 5 s. Names are trimmed to 24 characters. At most four seats before lock. A rejected join sends `{"type":"error","message":"…"}` and closes. Creating without race=true uses the two-seat free drive path. Legacy race creation defaults to local when mode is absent. Joining without mode inherits the room mode. Always compare race:lobby.mode to the requested mode. Never reconnect in local mode after a testnet failure.
+
+The ordinary join, welcome and state messages have no race envelope. Every race:* packet has version 1, a numeric socket roundId from the latest race:lobby (initially 0) and a unique eventId string of 1–64 characters. Use a new UUID per request. Wrong rounds and duplicates are ignored. Budget 1024 event IDs per seat per round, 2048 bytes per packet and 30 messages/s including poses. The server derives the actor from the socket.
+
+## Lobby and private choices
+
+| Example | Direction | Contract |
+| --- | --- | --- |
+| lobby | server → room | race:lobby carries phase, mode, trackId, trackHash, challenge, players, deadline and serverNowMs. wallet and chainRoundId appear when known. Keep names from welcome/joined. First connected seat is host. |
+| wallet | client → server | Testnet only. race:wallet sends the address and personal_sign signature over UTF-8 `MONARUSH <challenge> <welcome.id>` with single spaces. Wait for the wallet to appear in the seat list. |
+| ready | client → server | race:ready sets ready=true or false for the matching trackId. |
+| lockLocal, lockTestnet | host → server | race:lock requires 2–4 ready players. Testnet also requires all wallets and the createRound transaction hash. |
+| commit | client → server | Local race:commit sends only the digest in phase commit. |
+| reveal | client → server | Local race:reveal sends trapType, primarySlot, fallbackSlot and salt in phase reveal. |
+| resolved | client → server | Testnet race:resolved sends the resolve transaction hash in phase resolving. |
+| verificationFailed | server → room | race:verificationFailed identifies the requesting player. Show the error, check receipts, and retry with a fresh eventId only in the correct phase. Invalid requests can also be ignored. Wait for authoritative state. |
+
+Times are Unix milliseconds on the socket, including deadline (null without timer). Estimate server time from serverNowMs and elapsed monotonic time. Phases are lobby → commit → reveal → resolving → countdown → racing → finished. Cancellation can skip phases. Start no timer from a button click.
+
+**Local.** Commit lasts 20 s. Reveal lasts up to 10 s and resolves early when all active choices verify. Generate a random 32-byte salt locally. Hash the UTF-8 bytes of compact `JSON.stringify([roundId,trackHash,welcome.id,trapType,primarySlot,fallbackSlot,salt])` with SHA-256. Encode salt and digest as lowercase 0x-prefixed 64 hex digits. Keep salt private until reveal. Missing reveals are DNF. Fewer than two active reveals cancel the round.
+
+**Testnet.** Follow the [wallet and receipt handoff](../contracts/README.md). Host sends createRound with lobby wallets in order, then lockTestnet. Socket roundId and contract chainRoundId are independent, including when either is zero. Verify the Created receipt, ordered participants, rules and track. Use the named export commitment from contracts/adapter.mjs and contract commit/reveal calls. Socket race:commit and race:reveal are ignored in testnet. Read commitments and revealedChoices from getRound. Lobby flags alone do not report on-chain progress. Contract deadlines are in seconds. Allow for finality and wallet delays. After reveal deadline, any participant can resolve and submit resolved within the 60 s verification window. Never synthesize a layout on failure.
+
+## Layout, driving and results
+
+| Example | Direction | Contract |
+| --- | --- | --- |
+| layoutLocal, layoutTestnet | server → room | race:layout includes mode, trackHash, placements, balances by socket ID and txHash (null locally). Testnet includes chainRoundId. Map chain seat indices to lobby IDs. |
+| ack | client → server | race:ack only after matching trackHash and mode. On testnet verify finalized Resolved receipt and read layout, energies, round and choices independently. Slot zero means no placement. All active players must ack within 15 s of layout. |
+| start | server → room | race:start gives startsAtMs and serverNowMs. Place cars at the start and freeze controls for the 3 s countdown. Lobby spawn positions can be too far back. |
+| pickup, box | client → server, server → room | race:pickup requests one boxId within 6 m with an empty inventory. First accepted pickup triggers race:box. Hide until respawnsAtMs (8 s). |
+| inventory | server → room | race:inventory carries playerId, item (null or itemId and kind), energy, shield and nitroAt (earliest paid nitro time). Track state by playerId. |
+| use, nitro | client → server | F sends race:use with the current itemId. Shift sends the literal itemId "nitro" (15 energy, 5 s cooldown). Both use and pickup require an accepted pose less than 500 ms old. |
+| effect | server → room | Apply race:effect once to targetId until endsAtMs. Kinds are mine, ice, barrier, bomb, nitro and absorbed. Shield absorbs one non-nitro hit. Box kinds are bomb (others within 20 m), shield and boost (free 2 s nitro). |
+| progress | server → room | race:progress gives playerId, nextGate and elapsedMs. Do not submit client progress or finish claims. |
+| finish | server → room | race:finish reason is complete, timeout (180 s) or cancelled. standings lists finishers by server arrival, then DNF entries. Disconnects during racing count as DNF. |
+| rematch | host → server | race:rematch uses the finished roundId. Clear choices, timers, inventory and wallet proofs. Wait for a new lobby with incremented roundId and fresh challenge. |
+
+## Fixed geometry and gate semantics
+
+[track.json](track.json) is the common track, derived from public/kayseri-centre.json © OpenStreetMap contributors, ODbL. SHA-256 of compact JSON in file key order gives `0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f`. For along-track distance d and lateral offset l (positive left), use east = startMeters[0] + d × dx − l × dy and north = startMeters[1] + d × dy + l × dx with [dx,dy] = direction. Add north/111320 to origin latitude and east/(111320 × cos(origin latitude in radians)) to origin longitude.
+
+Gates 1–6 lie at 0, 50, 100, 150, 200 and 250 m. Box IDs 0–2 index boxes. slotId = 3 × (gateId − 1) + area, area 0–2 indexes offsets. Choose distinct primary and fallback integers 3–14. Start and finish are protected. Trap types 1 mine, 2 ice, 3 barrier cost 10, 15, 20 from 100 only on placement. Own traps apply too.
+
+**nextGate is the 1-based ID of the next required gate.** Initially 1. The first accepted racing pose counts gate 1 exactly once, on either side of the line, and emits 2. Spawn within 8 m of start and at most 5 m laterally. Movement credit starts at 5 m, accrues at 0.15 m/ms and caps at 45 m. Rejected poses consume no credit and never advance progress. Each subsequent forward crossing of the required gate within ±5 m emits 3, 4, 5, 6 and finally 7. **6 means approach the finish. Only 7 means finished.** A teleport to the last checkpoint can exceed movement credit. There is no server-side recovery message in v1.

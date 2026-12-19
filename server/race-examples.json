@@ -1,0 +1,322 @@
+{
+  "createLocal": {
+    "type": "join",
+    "create": true,
+    "race": true,
+    "name": "Ada",
+    "state": {
+      "lng": 35.50339677295937,
+      "lat": 38.72603305785124,
+      "heading": 1.2073558013073684,
+      "speed": 0,
+      "wheelAngle": 0,
+      "braking": false
+    },
+    "mode": "local"
+  },
+  "createTestnet": {
+    "type": "join",
+    "create": true,
+    "race": true,
+    "name": "Ada",
+    "state": {
+      "lng": 35.50339677295937,
+      "lat": 38.72603305785124,
+      "heading": 1.2073558013073684,
+      "speed": 0,
+      "wheelAngle": 0,
+      "braking": false
+    },
+    "mode": "testnet"
+  },
+  "join": {
+    "type": "join",
+    "name": "Bora",
+    "room": "A1B2C3D4",
+    "race": true,
+    "mode": "local"
+  },
+  "welcome": {
+    "type": "welcome",
+    "room": "A1B2C3D4",
+    "id": "A",
+    "spawn": {
+      "lng": 35.50339677295937,
+      "lat": 38.72603305785124,
+      "heading": 1.2073558013073684,
+      "speed": 0,
+      "wheelAngle": 0,
+      "braking": false
+    },
+    "players": [
+      {
+        "id": "A",
+        "name": "Ada",
+        "state": {
+          "lng": 35.50339677295937,
+          "lat": 38.72603305785124,
+          "heading": 1.2073558013073684,
+          "speed": 0,
+          "wheelAngle": 0,
+          "braking": false
+        }
+      }
+    ]
+  },
+  "state": {
+    "type": "state",
+    "state": {
+      "lng": 35.50339677295937,
+      "lat": 38.72603305785124,
+      "heading": 1.2073558013073684,
+      "speed": 0,
+      "wheelAngle": 0,
+      "braking": false
+    }
+  },
+  "lobby": {
+    "version": 1,
+    "type": "race:lobby",
+    "roundId": 0,
+    "eventId": "demo-1",
+    "phase": "lobby",
+    "mode": "local",
+    "challenge": "demo-challenge",
+    "players": [
+      {
+        "id": "A",
+        "ready": true,
+        "committed": false,
+        "revealed": false,
+        "dnf": false
+      },
+      {
+        "id": "B",
+        "ready": true,
+        "committed": false,
+        "revealed": false,
+        "dnf": false
+      }
+    ],
+    "trackId": "kayseri-sivas-v1",
+    "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
+    "deadline": null,
+    "serverNowMs": 1800000000000
+  },
+  "wallet": {
+    "version": 1,
+    "type": "race:wallet",
+    "roundId": 0,
+    "eventId": "demo-2",
+    "wallet": "0x1111111111111111111111111111111111111111",
+    "signature": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ready": {
+    "version": 1,
+    "type": "race:ready",
+    "roundId": 0,
+    "eventId": "demo-3",
+    "ready": true,
+    "trackId": "kayseri-sivas-v1"
+  },
+  "lockLocal": {
+    "version": 1,
+    "type": "race:lock",
+    "roundId": 0,
+    "eventId": "demo-4"
+  },
+  "lockTestnet": {
+    "version": 1,
+    "type": "race:lock",
+    "roundId": 0,
+    "eventId": "demo-5",
+    "txHash": "0x1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "commit": {
+    "version": 1,
+    "type": "race:commit",
+    "roundId": 0,
+    "eventId": "demo-6",
+    "digest": "0x6fb1403223774f458522c34236660d04dc5c532b3ca3f49c54471f94479158c6"
+  },
+  "reveal": {
+    "version": 1,
+    "type": "race:reveal",
+    "roundId": 0,
+    "eventId": "demo-7",
+    "trapType": 1,
+    "primarySlot": 3,
+    "fallbackSlot": 10,
+    "salt": "0xabababababababababababababababababababababababababababababababab"
+  },
+  "resolved": {
+    "version": 1,
+    "type": "race:resolved",
+    "roundId": 0,
+    "eventId": "demo-8",
+    "txHash": "0x2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "verificationFailed": {
+    "version": 1,
+    "type": "race:verificationFailed",
+    "roundId": 0,
+    "eventId": "demo-9",
+    "playerId": "A"
+  },
+  "layoutLocal": {
+    "version": 1,
+    "type": "race:layout",
+    "roundId": 0,
+    "eventId": "demo-10",
+    "mode": "local",
+    "txHash": null,
+    "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
+    "placements": [
+      {
+        "playerId": "A",
+        "trapType": 1,
+        "slotId": 3,
+        "primary": true
+      },
+      {
+        "playerId": "B",
+        "trapType": 2,
+        "slotId": 4,
+        "primary": true
+      }
+    ],
+    "balances": {
+      "A": 90,
+      "B": 85
+    }
+  },
+  "layoutTestnet": {
+    "version": 1,
+    "type": "race:layout",
+    "roundId": 0,
+    "eventId": "demo-11",
+    "mode": "testnet",
+    "chainRoundId": 7,
+    "txHash": "0x2222222222222222222222222222222222222222222222222222222222222222",
+    "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
+    "placements": [
+      {
+        "playerId": "A",
+        "trapType": 1,
+        "slotId": 3,
+        "primary": true
+      },
+      {
+        "playerId": "B",
+        "trapType": 2,
+        "slotId": 4,
+        "primary": true
+      }
+    ],
+    "balances": {
+      "A": 90,
+      "B": 85
+    }
+  },
+  "ack": {
+    "version": 1,
+    "type": "race:ack",
+    "roundId": 0,
+    "eventId": "demo-12",
+    "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f"
+  },
+  "start": {
+    "version": 1,
+    "type": "race:start",
+    "roundId": 0,
+    "eventId": "demo-13",
+    "startsAtMs": 1800000003000,
+    "serverNowMs": 1800000000000
+  },
+  "pickup": {
+    "version": 1,
+    "type": "race:pickup",
+    "roundId": 0,
+    "eventId": "demo-14",
+    "boxId": 0
+  },
+  "box": {
+    "version": 1,
+    "type": "race:box",
+    "roundId": 0,
+    "eventId": "demo-15",
+    "boxId": 0,
+    "playerId": "A",
+    "respawnsAtMs": 1800000013000
+  },
+  "inventory": {
+    "version": 1,
+    "type": "race:inventory",
+    "roundId": 0,
+    "eventId": "demo-16",
+    "playerId": "A",
+    "item": {
+      "itemId": "demo-item",
+      "kind": "shield"
+    },
+    "energy": 90,
+    "shield": false,
+    "nitroAt": 0
+  },
+  "use": {
+    "version": 1,
+    "type": "race:use",
+    "roundId": 0,
+    "eventId": "demo-17",
+    "itemId": "demo-item"
+  },
+  "nitro": {
+    "version": 1,
+    "type": "race:use",
+    "roundId": 0,
+    "eventId": "demo-18",
+    "itemId": "nitro"
+  },
+  "effect": {
+    "version": 1,
+    "type": "race:effect",
+    "roundId": 0,
+    "eventId": "demo-19",
+    "actorId": "A",
+    "targetId": "A",
+    "effect": "nitro",
+    "endsAtMs": 1800000008000
+  },
+  "progress": {
+    "version": 1,
+    "type": "race:progress",
+    "roundId": 0,
+    "eventId": "demo-20",
+    "playerId": "A",
+    "nextGate": 2,
+    "elapsedMs": 50
+  },
+  "finish": {
+    "version": 1,
+    "type": "race:finish",
+    "roundId": 0,
+    "eventId": "demo-21",
+    "reason": "complete",
+    "standings": [
+      {
+        "playerId": "A",
+        "elapsedMs": 14500
+      },
+      {
+        "playerId": "B",
+        "dnf": true
+      }
+    ]
+  },
+  "rematch": {
+    "version": 1,
+    "type": "race:rematch",
+    "roundId": 0,
+    "eventId": "demo-22"
+  }
+}
