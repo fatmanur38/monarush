@@ -77,7 +77,7 @@ export class RemoteCars {
         if (w.position.y > 0) w.rotation.z = -s.wheelAngle;
         w.rotation.x -= (s.speed * dt) / 0.325;
       }
-      item.car.updateSignals(peer.state, dt);
+      item.car.updateSignals(s, dt);
       if (item.brake)
         item.brake.emissiveIntensity = peer.state.braking ? 2.8 : 0.35;
     }

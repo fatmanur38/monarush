@@ -1,3 +1,4 @@
+import { installRig } from './rig';
 import { models, type Model } from './catalog';
 import * as THREE from 'three';
 import { contactShadow, plateMap } from '../../lib/carFinish';
@@ -57,7 +58,7 @@ export async function loadModel(model: Model) {
       car.add(frame);
     }
   }
-  return car;
+  return Object.assign(car, { updateRig: installRig(car, model.modelKey) });
 }
 export function disposeModel(root: THREE.Group) {
   const textures = new Set<THREE.Texture>();

@@ -909,7 +909,7 @@ export function buildCar(vehicle: Vehicle = 'rio') {
   root.add(beams);
   let loading = true;
   let disposed = false;
-  let body: THREE.Group | undefined;
+  let body: Awaited<ReturnType<typeof loadModel>> | undefined;
   cleanups.set(root, () => {
     disposed = true;
     if (body) {
@@ -934,13 +934,18 @@ export function buildCar(vehicle: Vehicle = 'rio') {
     });
   return Object.assign(root, {
     vehicle,
-    updateSignals(state: {
-      highBeam?: boolean;
-      horn?: boolean;
-      flash?: boolean;
-    }) {
+    updateSignals(
+      state: {
+        speed?: number;
+        wheelAngle?: number;
+        highBeam?: boolean;
+        horn?: boolean;
+        flash?: boolean;
+      },
+      dt: number,
+    ) {
       beams.visible = !!state.highBeam;
-      return loading || !!state.horn || !!state.flash;
+      return loading || !!body?.updateRig(state, dt);
     },
   });
 }
