@@ -4,7 +4,7 @@ Vercel tarayıcı paketini sunar. Oda belleği, yarış hakemliği ve araç konu
 
 ## Render
 
-1. [Render panelinde](https://dashboard.render.com/) mevcut MONARUSH servisini ara. Varsa ayarlarını güncelle. Yoksa **New → Blueprint** üzerinden GitHub deposu `fatmanur38/monarush`, dal `feat/integration` ve kökteki `render.yaml` dosyasını seç. Özel depoya okuma izni gerekebilir. Planın **Free** ve servis sayısının bir olduğunu kontrol et.
+1. [Render panelinde](https://dashboard.render.com/) mevcut MONARUSH servisini ara. Mevcut servis için Settings → Build & Deploy → Branch alanında `main` seçin. Değişikliği kaydedip Events ekranında yayınlanan commit’i GitHub’daki `main` ile karşılaştırın. Yoksa **New → Blueprint** üzerinden GitHub deposu `fatmanur38/monarush`, dal `main` ve kökteki `render.yaml` dosyasını seç. Özel depoya okuma izni gerekebilir. Planın **Free** ve servis sayısının bir olduğunu kontrol et.
 2. Elle kurulumda **Web Service** ve Node kullan. Kök dizin depo köküdür. Build komutu `npm ci --include=dev && npm --prefix contracts ci && npm run build`, başlangıç komutu `npm start`, sağlık yolu `/health`. `NODE_VERSION=22.23.5`. Render'ın verdiği PORT üzerinden hem HTTP hem WebSocket çalışır.
 3. Runtime ayarı `ALLOWED_ORIGINS=https://monarush.vercel.app`. Bu adres Vercel production alias'ıdır. Başka bir önizleme veya yerel istemciye gerçekten ihtiyaç varsa tam origin'i virgülle ekle. Yol, joker karakter veya tüm Vercel alan adlarına izin verme. Same-origin otomatik çalışır. Değişiklikten sonra servisi yeniden başlat.
 4. Render'da `VITE_MULTIPLAYER_URL` boş kalsın. İki oyuncu doğrudan aynı Render HTTPS adresini açarak da yarışabilir. `/health` yanıtında HTTP 200 ve `{"ok":true}` kontrol et. Servis uyuyorsa ilk bağlantı yaklaşık bir dakika sürebilir. Demo öncesi [ücretsiz servis davranışını](https://render.com/docs/free) dikkate al.
@@ -12,7 +12,7 @@ Vercel tarayıcı paketini sunar. Oda belleği, yarış hakemliği ve araç konu
 ## Vercel
 
 1. [monarush projesinde](https://vercel.com/fatmanurs-projects/monarush) Production kapsamında `VITE_MULTIPLAYER_URL` değerini ayarla. Render panelindeki gerçek HTTPS servis adresinde `https://` kısmını `wss://` yapıp sonuna `/multiplayer` ekle. Adres bir kullanıcı bilgisi, sorgu veya fragment içeremez.
-2. `feat/integration` commit'inden yeniden derle. Eski statik yüklemenin tekrar yayımlanması yeni ayarı uygulamaz. Git bağlantısı varsa production dalını kontrol et. CLI ile temiz bir çalışma dizininde `vercel link --project monarush` ve `vercel deploy --prod` kullanılabilir. Kök `vercel.json` bağımlılıkları iki dizinde kurar ve Vite çıktısı `dist` dizinini sunar. Vercel'de Node 22.x seç. VITE_ değerleri herkese açıktır.
+2. `main` commit'inden yeniden derle. Eski statik yüklemenin tekrar yayımlanması yeni ayarı uygulamaz. Git bağlantısı varsa production dalını kontrol et. CLI ile temiz bir çalışma dizininde `vercel link --project monarush` ve `vercel deploy --prod` kullanılabilir. Kök `vercel.json` bağımlılıkları iki dizinde kurar ve Vite çıktısı `dist` dizinini sunar. Vercel'de Node 22.x seç. VITE_ değerleri herkese açıktır.
 3. İki bilgisayarda aynı production adresini aç. Network → WS altında isteğin Render'a gittiğini ve **101 Switching Protocols** aldığını kontrol et. Vercel'in kendi `/multiplayer` yoluna giden istek eski veya yanlış derlemeyi gösterir. Render'da 403 varsa tarayıcının gönderdiği Origin ile izin listesini karşılaştır.
 
 ## Yerel ve Testnet ayarları

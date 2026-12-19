@@ -287,7 +287,7 @@ own Photon endpoint. Map tiles and online place search require internet access.
 ## Two-player rooms
 
 Follow the [Vercel and Render deployment guide](docs/DEPLOYMENT.md).
-Use the free Node web service on `feat/integration` for race and free-drive rooms.
+Use the free Node web service on `main` for race and free-drive rooms.
 
 Open **Birlikte sür**, enter a player name and choose **Oda oluştur**. Share the
 invite link, or send the eight-character room code. The second player enters a
