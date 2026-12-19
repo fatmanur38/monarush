@@ -24,16 +24,39 @@ export function Menu({
   const state = useSyncExternalStore(room.subscribe, room.getSnapshot);
   const [name, setName] = useState(sessionStorage.driver || '');
   const [code, setCode] = useState('');
+  const [copied, setCopied] = useState(false);
   const [settings, setSettings] = useState(false);
   const online = state.status === 'online';
   const disabled = !ready || !name.trim() || state.status === 'connecting';
   const [link, setLink] = useState<ReturnType<typeof localAdapter>>();
   const [layout, start] = useState<Layout>();
   useEffect(() => () => link?.close(), [link]);
+  useEffect(() => {
+    if (
+      !scene ||
+      link ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    const { map, bike } = scene;
+    map.easeTo({
+      bearing: (bike.state.heading * 180) / Math.PI + 16,
+      duration: 18000,
+    });
+    return () => {
+      if (map.style) map.stop();
+    };
+  }, [scene, link]);
   if (link)
     return (
       <div className="rush">
-        {layout && scene ? (
+        {link.peer && !state.peers.some((p) => p.id === link.peer) ? (
+          <main className="cover">
+            <section className="panel">
+              Rakip bağlantısı kesildi. Menüden yeniden katıl.
+            </section>
+          </main>
+        ) : layout && scene ? (
           <Race
             layout={layout}
             scene={scene}
@@ -74,10 +97,29 @@ export function Menu({
             <>
               <small>ODA KODU</small>
               <h2>{state.room}</h2>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(state.room);
+                    setCopied(true);
+                  } catch {
+                    window.prompt('Oda kodunu kopyala', state.room);
+                  }
+                }}
+              >
+                {copied ? 'Kopyalandı' : 'Kodu kopyala'}
+              </button>
               <p>
                 {name} / {state.peers[0]?.name || 'Arkadaşını bekliyorsun…'}
               </p>
-              <button onClick={room.leave}>Odadan ayrıl</button>
+              <button
+                onClick={() => {
+                  setCopied(false);
+                  room.leave();
+                }}
+              >
+                Odadan ayrıl
+              </button>
             </>
           ) : (
             <>
