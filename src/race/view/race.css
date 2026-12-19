@@ -192,3 +192,12 @@
 .rushStandings span{overflow-wrap:anywhere}
 .rushStandings li>div{text-align:right}
 .rushStandings small{display:block;letter-spacing:.06em}
+.garage .garage-info>span{color:var(--cyan);font-weight:900}
+.garage .garage-info h2{font-style:italic;text-transform:uppercase;letter-spacing:-.035em;color:var(--text);font-weight:900}
+.garage .vehicle-picker,.garage .garage-close{background:var(--bg);border-radius:3px;color:var(--text);border:1px solid var(--line)}
+.garage .vehicle-picker{border-top:3px solid var(--purple);width:min(94vw,550px);gap:6px}
+.garage .vehicle-picker button{border-radius:2px;color:var(--muted);text-transform:uppercase;font-style:italic;font-weight:900}
+.garage .vehicle-picker button[aria-pressed=true]{background:#382969;border-color:var(--violet);color:var(--text);box-shadow:inset 0 -3px var(--cyan)}
+.garage .vehicle-picker i{border-radius:0;transform:skew(-15deg)}
+.garage button:focus-visible{outline:2px solid var(--cyan);outline-offset:-3px}
+.garage button:hover{border-color:var(--violet)}
