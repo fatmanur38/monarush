@@ -253,11 +253,11 @@ own Photon endpoint. Map tiles and online place search require internet access.
 
 ## Two-player rooms
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Ffatmanur38%2Fmonad%2Ftree%2Ffeat%2Fkayseri-3d-uydu)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Ffatmanur38%2Fmonarush%2Ftree%2Fmain)
 
-This opens the multiplayer branch with the free web-service settings already
+This opens the main branch with the free web-service settings already
 filled in. For this private repository, grant Render's GitHub App access to
-`fatmanur38/monad` when prompted, then review and deploy the Blueprint.
+`fatmanur38/monarush` when prompted, then review and deploy the Blueprint.
 
 Open **Birlikte sür**, enter a player name and choose **Oda oluştur**. Share the
 invite link, or send the eight-character room code. The second player enters a
