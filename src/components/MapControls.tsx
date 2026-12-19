@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Map } from 'maplibre-gl';
+import { inKayseri } from '../cities';
 import { RIDE_ZOOM, SATELLITE_ZOOM } from '../lib/style';
 import { ROOFS, WALLS } from '../lib/buildings';
 
@@ -10,7 +11,9 @@ function addImagery(map: Map) {
     type: 'raster',
     tiles: ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false'],
     tileSize: 256,
-    maxzoom: 19,
+    // At the Kayseri presets, z18 has newer imagery than z19.
+    // Only cap raster detail, leaving the camera and vector tiles unchanged.
+    maxzoom: inKayseri(map.getCenter().toArray()) ? 18 : 19,
     attribution: '<a href="https://www.arcgis.com/home/item.html?id=2a060171c43e44888911e0d89145fd0c">Esri World Imagery</a> · Maxar, Earthstar Geographics, GIS User Community',
   });
   // Keep Liberty underneath for missing tiles and road queries. Buildings,

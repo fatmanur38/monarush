@@ -37,6 +37,9 @@ Satellite imagery and 3D buildings start enabled. Switching views keeps your
 car on the same OpenStreetMap road network. The satellite view uses
 [Esri World Imagery](https://www.arcgis.com/home/item.html?id=2a060171c43e44888911e0d89145fd0c)
 with OpenFreeMap building shapes. Resolution and coverage vary by location.
+Rides starting in Kayseri use satellite tiles up to zoom 18. At the four
+presets, these tiles had newer imagery than zoom 19 when tested. The camera
+keeps the same zoom, so close-up imagery can look softer.
 The street map remains underneath while imagery loads. Check the imagery
 provider's [terms of use](https://www.esri.com/en-us/legal/terms/web-site-service)
 before deploying this local demo.
