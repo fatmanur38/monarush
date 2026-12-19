@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "type": "race:layout",
+  "roundId": 0,
+  "eventId": "demo",
+  "mode": "local",
+  "txHash": null,
+  "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
+  "placements": [
+    {
+      "playerId": "A",
+      "trapType": 1,
+      "slotId": 3,
+      "primary": true
+    },
+    {
+      "playerId": "B",
+      "trapType": 2,
+      "slotId": 14,
+      "primary": false
+    },
+    {
+      "playerId": "C",
+      "trapType": 3,
+      "slotId": 5,
+      "primary": true
+    },
+    {
+      "playerId": "D",
+      "trapType": 1,
+      "slotId": 7,
+      "primary": true
+    }
+  ],
+  "balances": {
+    "A": 90,
+    "B": 85,
+    "C": 80,
+    "D": 90
+  }
+}
