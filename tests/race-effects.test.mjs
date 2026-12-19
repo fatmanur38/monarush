@@ -86,3 +86,42 @@ test('barrier recoils only briefly, invisible traps stay hidden', () => {
   assert.equal(h.group.children[0].rotation.x, 0);
   assert.equal(h.group.visible, false);
 });
+
+import { power } from '../src/race/effects/power.ts';
+import { Vector3 } from 'three';
+test('power fades, respects the exhaust side and never ignites from speed alone', () => {
+  const fx = power(),
+    pool = new Sparks(),
+    [jet, shield] = fx.root.children;
+  const source = { driver: { heading: 0, speed: 40 }, vehicle: () => 'rio' };
+  const step = (boost, shield, dt = 0.016) =>
+    fx.update(
+      source,
+      { boost, shield },
+      new Vector3(),
+      new Vector3(0, -6, 3),
+      pool,
+      100,
+      dt,
+    );
+  step(false, false);
+  assert.equal(jet.visible, false);
+  assert.equal(shield.visible, false);
+  step(true, true);
+  assert.ok(jet.position.x > 0 && jet.visible && shield.visible);
+  source.vehicle = () => 'linea';
+  fx.absorb();
+  step(false, false);
+  assert.ok(
+    jet.position.x < 0 &&
+      jet.visible &&
+      shield.material.uniforms.flash.value > 0,
+  );
+  for (let i = 0; i < 10; i++) step(false, false, 0.05);
+  assert.equal(jet.visible, false);
+  assert.equal(shield.visible, false);
+  step(true, true);
+  step(false, false, 3);
+  assert.equal(jet.visible, false);
+  assert.equal(shield.visible, false);
+});

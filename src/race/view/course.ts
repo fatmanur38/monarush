@@ -1,3 +1,4 @@
+import { power } from '../effects/power';
 import { Feed, sources, type Source } from '../effects/feed';
 import { hazard, skid } from '../effects/hazards';
 import { pickup } from '../effects/pickups';
@@ -97,6 +98,11 @@ export function course(kit: Kit): CustomLayerInterface {
     scene.add(h.group);
     return h;
   });
+  const powers = power();
+  scene.add(powers.root);
+  powers.root.visible = false;
+  const eye = new T.Vector3(),
+    inverse = new T.Matrix4();
   const feed = new Feed();
   let source: Source | undefined;
   let iceUntil = 0,
@@ -108,6 +114,7 @@ export function course(kit: Kit): CustomLayerInterface {
     vehicle.set((mc.x - origin.x) / scale, (origin.y - mc.y) / scale, 0);
   }
   function impact(kind: string, end: number) {
+    if (kind === 'absorbed') powers.absorb();
     if (kind === 'ice') iceUntil = end;
     const name =
       kind === 'ice'
@@ -143,6 +150,21 @@ export function course(kit: Kit): CustomLayerInterface {
       item.update(now, kit.available[i], i, particles),
     );
     locate();
+    if (source) {
+      powers.root.visible = true;
+      inverse.copy(camera.projectionMatrix).invert();
+      const e = inverse.elements;
+      eye.set(e[8], e[9], e[10]).divideScalar(e[11] || 1);
+      powers.update(
+        source,
+        kit.read(now),
+        vehicle,
+        eye,
+        particles,
+        frame,
+        delta,
+      );
+    }
     hazards.forEach((h, i) => h.update(kit.traps[i].active, frame));
     if (source && now < iceUntil && frame - lastIce > 55) {
       const { speed, heading } = source.driver;
@@ -168,10 +190,10 @@ export function course(kit: Kit): CustomLayerInterface {
       renderer.autoClear = false;
     },
     render(_, args) {
-      animate();
       camera.projectionMatrix
         .fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(model);
+      animate();
       renderer.resetState();
       renderer.render(scene, camera);
     },
