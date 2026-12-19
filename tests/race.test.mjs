@@ -83,7 +83,7 @@ function fixture() {
       digest: hash([0, trackHash, id, 1, id === 'A' ? 4 : 6, 8, salt]),
     })
   step(20000)
-  function start() {
+  function start(initial = 0) {
     for (const id of ids)
       send(id, 'reveal', {
         salt,
@@ -94,7 +94,7 @@ function fixture() {
     for (const id of ids) send(id, 'ack', { trackHash })
     assert.equal(r.phase, 'countdown')
     step(3000)
-    for (const id of ids) r.pose(id, pose(0))
+    if (initial !== null) for (const id of ids) r.pose(id, pose(initial))
   }
   return { r, send, step, start, events }
 }
@@ -215,4 +215,46 @@ test('chain room requires authenticated seats, matching round and verified layou
   assert.equal(events.at(-1).mode, 'testnet')
   for (const id of ids) send(id, 'ack', { trackHash })
   assert.equal(race.phase, 'countdown')
+})
+
+for (const offset of [-1, -1e-7, 0, 1e-7, 0.1, 1, 4]) {
+  test(`first accepted pose at ${offset} m counts start exactly once`, () => {
+    const { start, r, step, events } = fixture()
+    start(offset)
+    assert.equal(r.seats.get('A').nextGate, 2)
+    for (let x = 25; x <= 275; x += 25) {
+      step(250)
+      for (const id of ['A', 'B']) r.pose(id, pose(x))
+    }
+    assert.deepEqual(
+      events.filter(e => e.type === 'race:progress' && e.playerId === 'A')
+        .map(e => e.nextGate),
+      [2, 3, 4, 5, 6, 7],
+    )
+    assert.equal(events.at(-1).reason, 'complete')
+  })
+}
+
+test('start tolerance never bypasses credit, spawn radius, gate width or order', () => {
+  const { start, r, step, events } = fixture()
+  start(null)
+  const a = r.seats.get('A')
+  assert.equal(r.pose('A', pose(7)), false) // only 5 m of initial credit
+  step(1000)
+  for (const x of [9, 50, 250]) assert.equal(r.pose('A', pose(x)), false)
+  const wide = pose(1)
+  wide.lat += 6 / 111320
+  assert.equal(r.pose('A', wide), false)
+  assert.equal(a.pos, undefined)
+  assert.equal(a.nextGate, 1)
+  assert.equal(r.pose('A', pose(7)), true)
+  assert.equal(r.pose('A', pose(55)), false)
+  step(1000)
+  assert.equal(r.pose('A', pose(102)), false)
+  assert.equal(a.nextGate, 2)
+  assert.equal(r.pose('A', pose(48)), true)
+  step(100)
+  assert.equal(r.pose('A', pose(51)), true)
+  assert.equal(a.nextGate, 3)
+  assert.equal(events.filter(e => e.type === 'race:progress').length, 2)
 })

@@ -402,13 +402,18 @@ export class Race {
       (p.credit ?? 5) + 0.15 * (now - (p.at ?? this.startsAtMs)),
     )
     const moved = distance(prev, pos)
-    if (moved > credit || (!p.pos && moved > 8)) return false
+    // The first sample is a spawn, not a segment crossing from a synthetic x=0.
+    const spawn = !p.pos
+    if (moved > credit || (spawn && (moved > 8 || Math.abs(pos.y) > 5)))
+      return false
     p.credit = credit - moved
     p.at = now
     p.pos = pos
     const x = gates[p.nextGate - 1]
-    if (prev.x < x && pos.x >= x) {
-      const y = prev.y + ((pos.y - prev.y) * (x - prev.x)) / (pos.x - prev.x)
+    if (spawn || (prev.x < x && pos.x >= x)) {
+      const y = spawn
+        ? pos.y
+        : prev.y + ((pos.y - prev.y) * (x - prev.x)) / (pos.x - prev.x)
       if (Math.abs(y) > 5) return true
       for (const trap of this.layout.placements) {
         if (
