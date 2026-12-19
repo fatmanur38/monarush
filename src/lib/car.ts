@@ -1,3 +1,4 @@
+import { importedLinea } from './lineaModel';
 import { lineaTrim } from './linea';
 import { buildDriver } from './roachDriver';
 import * as THREE from 'three';
@@ -44,6 +45,10 @@ function finish(color: number, metalness: number, roughness: number) {
  * The front and rear photos take precedence over the side reference. */
 export function buildCar(vehicle: Vehicle = 'rio') {
   const linea = vehicle === 'linea';
+  if (linea) {
+    const model = importedLinea();
+    if (model) return Object.assign(model, {vehicle});
+  }
   const axles = linea ? [-1.29, 1.315] : [-1.3, 1.28];
   const car = new THREE.Group();
   car.name = vehicles[vehicle].name + ' · ' + vehicles[vehicle].plate;

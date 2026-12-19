@@ -87,7 +87,7 @@ function lamp(front: boolean, fog: boolean) {
   });
 }
 
-function flags() {
+export function flags() {
   return texture(256, 160, (c) => {
     c.fillStyle = '#b40717';
     c.fillRect(0, 0, 256, 160);
@@ -110,7 +110,7 @@ function flags() {
     c.fill();
   });
 }
-function fiat() {
+export function fiat() {
   return texture(256, 256, (c) => {
     const g = c.createLinearGradient(0, 0, 180, 245);
     g.addColorStop(0, '#fb5e64');

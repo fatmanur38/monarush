@@ -13,3 +13,9 @@ Her maddeyi geçti, başarısız veya denenmedi olarak işaretle. Başlangıçta
 ## Önerilen 90 saniye
 
 0–10 sn Kayseri’de drift ve kendi tuzağına yakalanma. 10–25 sn kodla arkadaş katılımı. 25–45 sn iki farklı gizli seçim ve çakışma. 45–60 sn kontratın bir tercihi yedeğe alması, açık kalan yol ve gerçek işlem bağlantısı. 60–82 sn kutu, kalkan, nitro ve finiş. 82–90 sn rövanş, proje bağlantısı ve test edilen ağ. Resmî video sınırına göre kısalt. Özel anahtar, davet sırrı veya kişisel koordinat gösterme.
+
+### Taksi çıkması Linea
+
+Garajdaki ikinci araç için [KOElkast1007 tarafından hazırlanan Fiat Linea](https://sketchfab.com/3d-models/fiat-linea-340f01c616834cbda7f45c761cfb5e05) modelinin 2K GLB sürümünü lisanslı olarak edinin. Dosyayı `assets/fiat_linea.glb` konumuna koyun. `npm run dev` ve `npm run build` başlangıcında oyun için gereken geometri yerelde hazırlanır. Kaynak ve üretilen JSON Git dışında kalır. GLB bulunmayan ortamlarda önceki çizim kullanılır. Modelin dağıtım koşullarını yayından önce kontrol edin.
+
+Garajda sağ farın buğusunu, ön ızgaradaki iki bayrağı ve iki plakayı kontrol edin. Serbest sürüşte H ile korna, F ile selektör, W ile hareket ve siyah egzoz dumanını deneyin. Yarışta selektör L tuşundadır. İkinci oturumda rakibin aynı kasayla göründüğünü kontrol edin.
