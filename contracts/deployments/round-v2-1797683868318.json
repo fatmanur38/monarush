@@ -1,0 +1,25 @@
+{
+  "rulesVersion": 2,
+  "chainId": 10143,
+  "address": "0x86aceBc81880B4Ff0eBe0584943db87FeFd8d324",
+  "serial": false,
+  "transactions": [
+    {
+      "action": "createRound",
+      "seat": 0,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:37:49.116Z",
+      "hash": "0xe60fbbce46bcc9b62161697cd79c4e4bfc05b1aea0ecba7f5e05abbf18d01809",
+      "explorer": "https://testnet.monadscan.com/tx/0xe60fbbce46bcc9b62161697cd79c4e4bfc05b1aea0ecba7f5e05abbf18d01809",
+      "hashReceivedAt": "2026-12-19T12:37:49.820Z",
+      "receiptStatus": "success",
+      "blockNumber": "89510482",
+      "gasUsed": "344448",
+      "blockTime": 1797683870
+    }
+  ],
+  "verified": false,
+  "chainRoundId": 0,
+  "commitDeadline": 1797683890,
+  "revealDeadline": 1797683900
+}

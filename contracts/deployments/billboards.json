@@ -1,7 +1,10 @@
 {
   "chainId": 10143,
   "contractName": "BillboardMarket",
-  "contractAddress": null,
-  "deploymentTransactionHash": null,
-  "recipient": null
+  "contractAddress": "0x50733b900801bf09efe41452005f58788d5b6b19",
+  "deploymentTransactionHash": "0x8369bfc21e7ccad93fbcca729e99dbe77508888b53e0ea14a7af6c73e160f8e2",
+  "recipient": "0xd0167de7D303116CeBD99cd6B5edc3e38F68976a",
+  "deploymentBlock": "89510317",
+  "gasUsed": "438423",
+  "explorerUrl": "https://testnet.monadscan.com/tx/0x8369bfc21e7ccad93fbcca729e99dbe77508888b53e0ea14a7af6c73e160f8e2"
 }

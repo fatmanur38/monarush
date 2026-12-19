@@ -1,0 +1,11 @@
+{
+  "chainId": 10143,
+  "address": "0x9a0f0473027e7852558dde80cba5b2531d183f00",
+  "recipient": "0xCe04433f1DB60dAB3029d4669cF2cc91332637cF",
+  "deployer": "0xce04433f1db60dab3029d4669cf2cc91332637cf",
+  "hash": "0x03c5c9b2d53c8736a6349218a55aac1c007c6ab89be6a601846784d47761bb15",
+  "blockNumber": "89510232",
+  "gasUsed": "300150",
+  "blockHash": "0xf970630179f5227ca94bd89667732aca5658e8a2e8749ee6324eaffad53c6f86",
+  "explorer": "https://testnet.monadscan.com/tx/0x03c5c9b2d53c8736a6349218a55aac1c007c6ab89be6a601846784d47761bb15"
+}

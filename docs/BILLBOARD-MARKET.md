@@ -39,7 +39,7 @@ Prova geçici Anvil üzerinde çalışır. Yerel cüzdan kontrolleri için 10143
 
 ## Monad Testnet dağıtımı
 
-Test MON bakiyesi bulunan, diğer agentların kullanmadığı bağımsız test hesabını yalnızca yerel CLI ortamına `BILLBOARD_TEST_KEY` olarak tanımla. `BILLBOARD_RECIPIENT` gelir alacak açık adrestir. Bu adrese erişimi önceden doğrula. Anahtarı tarayıcıya, kaynak koduna ya da VITE değişkenlerine ekleme. Yarış cüzdanları aynı ortamda tanımlıysa araç eşleşen hesabı reddeder. Diğer işlemlerde kullanılan hesapları otomatik keşfedemez.
+Test MON bakiyesi bulunan, diğer agentların kullanmadığı bağımsız test hesabını yalnızca yerel CLI ortamına `BILLBOARD_TEST_KEY` olarak tanımla. `BILLBOARD_RECIPIENT` gelir alacak açık adrestir. Bu adrese erişimi önceden doğrula. Anahtarı tarayıcıya, kaynak koduna ya da VITE değişkenlerine ekleme. Her iki yarış cüzdanını da aynı yerel dosyada tanımla. Araç eksik hesapları ve reklam hesabıyla eşleşen yarış hesaplarını reddeder. Diğer işlemlerde kullanılan hesapları otomatik keşfedemez.
 
 ```sh
 cd contracts
@@ -49,6 +49,6 @@ node billboards/deploy.mjs
 node billboards/deploy.mjs --broadcast-billboard-testnet
 ```
 
-Yayın öncesi kontrol ve açık yayın ayrı adımlardır. Kesintide `contracts/.env.billboard-journal` kaydını koru. Hash varsa aynı komut bayraksız doğrulamayı sürdürür. Boş kayıtta önce hesap geçmişini incele. Doğrulanan açık bilgiler `contracts/deployments/billboards.json` içine yazılır. Bu dalın tesliminde adres ve hash boş bırakıldı.
+Yayın öncesi kontrol ve açık yayın ayrı adımlardır. Kesintide `contracts/.env.billboard-journal` kaydını koru. Hash varsa aynı komut bayraksız doğrulamayı sürdürür. Boş kayıtta önce hesap geçmişini incele. Doğrulanan açık bilgiler `contracts/deployments/billboards.json` içine yazılır. Doğrulanan dağıtım ve kiralama [lansman kaydında](MONAD-LAUNCH.md) yer alıyor.
 
 Yalnız doğrulanmış adresi tüm oyuncuların kullandığı frontend derlemesinde `VITE_BILLBOARD_MARKET_CONTRACT` olarak ayarla. Tarayıcı RPC adresi https://testnet-rpc.monad.xyz ve işlem bağlantıları [Monadscan Testnet](https://testnet.monadscan.com/) üzerindedir. Yarış kontratı ve MKR bakiyesi bağımsızdır.

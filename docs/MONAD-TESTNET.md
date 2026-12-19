@@ -1,12 +1,14 @@
 # MONARUSH · Monad Testnet doğrulaması
 
-**Durum** — RPC erişimi ve yerel provalar başarılı. İki ayrı, test MON bakiyeli hesap yapılandırılmadığı için gerçek deployment ve oyun işlemleri yapılmadı. [Deployment kaydı](../contracts/deployments/monad-testnet.json) içindeki null alanlar doğrulanmamış bilgileri gösterir. Adres, deployment bloğu, işlem hash'leri, explorer kaynak doğrulaması ve gerçek ağ süreleri henüz yok. Depo geçmişinde ve yerel yapılandırmada mevcut bir dağıtım kanıtı bulunamadı. Harici bir dağıtım varsa önce operatörden adres ve işlem hash'i alın.
+**Durum** — RaceRoomV2 dağıtıldı. 2 numaralı Testnet turu altı işlemle doğrulandı. Manifestte yalnızca `v2` kaydını kullanın.
+
+Güncel V2 ve pazar sonuçları için [lansman kaydına](MONAD-LAUNCH.md) bakın.
 
 ## Ağ ve oyun
 
 [Resmî Monad ağ bilgileri](https://docs.monad.xyz/developer-essentials/testnet) ile karşılaştırılan ağ 10143, açık RPC https://testnet-rpc.monad.xyz ve [explorer Monadscan](https://testnet.monadscan.com/). Sadece [test MON](https://faucet.monad.xyz) kullanın. Salt ve seçimler reveal aşamasına kadar cihazda kalır. RaceRoom gizli seçimlerin bağlayıcılığını, yerleşimi ve kalan enerjiyi belirler. Araç konumları, kutular, davetler ve yarış sonucu sunucudadır.
 
-Sivas v1 pist özeti, [track.json](../server/track.json) dosyasının anahtar sırasını koruyan sıkıştırılmış JSON'unun SHA-256 değeridir. Derlenmiş kontrat, sunucu ve istemci için beklenen değer `0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f`. Kural sürümü 1. Yuva 3–14, alan sırası sağ, orta, sol. Türler mayın 1, buz 2, bariyer 3. Kabul edilen seçim 100 enerjiden sırasıyla 10, 15 veya 20 düşürür. Yuva 0 yerleşim olmadığını belirtir.
+Sivas v1 pist özeti, [track.json](../server/track.json) dosyasının anahtar sırasını koruyan sıkıştırılmış JSON'unun SHA-256 değeridir. Derlenmiş kontrat, sunucu ve istemci için beklenen değer `0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f`. Pist sürümü 1, RaceRoomV2 kural sürümü 2. Yuva 3–14, alan sırası sağ, orta, sol. Türler mayın 1, buz 2, bariyer 3. Kabul edilen seçim 100 enerjiden sırasıyla 10, 15 veya 20 düşürür. Yuva 0 yerleşim olmadığını belirtir.
 
 ## Kurulum
 
@@ -37,7 +39,7 @@ Yerel editörle sadece `contracts/.env.testnet` içinde `MONAD_TEST_KEY_A` ve `M
 
 ## Deployment ve kanıt
 
-Komutlar contracts dizininde çalışır. Mevcut deployment için önce `MONAD_CONTRACT` ile `MONAD_DEPLOY_TX` alanlarını doldurun. Araç kayıtlı bir adres varsa yeniden deploy etmez. Sadece adres biliniyorsa kod karşılaştırılır, makbuz kanıtı için işlem hash'i gerekir. Yeni deployment gerekiyorsa ön kontrolde bakiyeyi ve güncel tahmini inceleyin. İmzasız Forge provasında 1.342.647 gas ve 201,75 gwei ile 0,27087903225 test MON tahmin edildi. Fiyat değişebilir.
+Komutlar contracts dizininde çalışır. Mevcut deployment için önce `MONAD_V2_CONTRACT` ile `MONAD_V2_DEPLOY_TX` alanlarını doldurun. Araç kayıtlı bir adres varsa yeniden deploy etmez. Sadece adres biliniyorsa kod karşılaştırılır, makbuz kanıtı için işlem hash'i gerekir. Yeni deployment gerekiyorsa ön kontrolde bakiyeyi ve güncel tahmini inceleyin. Eski V1 gas tahminini V2 için kullanmayın.
 
 ```sh
 node deploy-testnet.mjs
@@ -47,19 +49,19 @@ node deploy-testnet.mjs --broadcast-monad-testnet
 node testnet-smoke.mjs --broadcast-monad-testnet
 ```
 
-Ön kontrol yeni kontrat için yayın öncesinde işlem göndermeden durur. Deployment önce derleme, ABI, pist, ağ ve bakiye kontrolü yapar. İki onaydan sonra finalized blok yüksekliğini, işlem bloğunun hash'ini, hedef adresi, derlenen runtime bytecode'u ve nextId okumasını kontrol eder. Kesinti olursa `.env.deployment-journal` kaydını koruyun. Hash varsa yayın bayrağı olmadan tekrar doğrulayın. Hash yoksa hesabın explorer geçmişini kontrol etmeden tekrar göndermeyin. Haricen dağıtılmış kontratta sourceCommit eşleşen derlemenin kaynak sürümüdür.
+Ön kontrol yeni kontrat için yayın öncesinde işlem göndermeden durur. Deployment önce derleme, ABI, pist, ağ ve bakiye kontrolü yapar. İki onaydan sonra finalized blok yüksekliğini, işlem bloğunun hash'ini, hedef adresi, derlenen runtime bytecode'u ve nextId okumasını kontrol eder. Kesinti olursa `.env.deployment-journal-v2` kaydını koruyun. Hash varsa yayın bayrağı olmadan tekrar doğrulayın. Hash yoksa hesabın explorer geçmişini kontrol etmeden tekrar göndermeyin. Haricen dağıtılmış kontratta sourceCommit eşleşen derlemenin kaynak sürümüdür.
 
 Kaynak doğrulaması ayrı bir adımdır. [Monad Foundry rehberine](https://docs.monad.xyz/guides/verify-smart-contract/foundry) göre yalnızca gerçek kontrat adresi doğrulandıktan sonra çalıştırın.
 
 ```sh
-address=$(node -p "require('./deployments/monad-testnet.json').contractAddress || ''")
-test -n "$address" && forge verify-contract "$address" src/RaceRoom.sol:RaceRoom \
+address=$(node -p "require('./deployments/monad-testnet.json').v2.contractAddress || ''")
+test -n "$address" && forge verify-contract "$address" src/RaceRoomV2.sol:RaceRoomV2 \
   --chain 10143 --verifier sourcify --verifier-url https://sourcify-api-monad.blockvision.org/ --watch
 ```
 
 İki oyunculu script bir createRound, iki commit, iki reveal ve bir resolve gönderir. Her aşamada doğrulanan genel bilgiler `deployments/round-*.json` içine yazılır. Yalnızca verified=true, altı başarılı işlem ve beklenen yerleşim içeren kaydı başarılı tur olarak kullanın. Kesintide önce kayıttaki hash'leri Monadscan üzerinde /tx/ yolunda inceleyin. Tekrar çalıştırmak yeni tur açar. İmzalama ve simülasyon dahil süreler submitStartedAt anından itibaren ölçülür. hashReceivedAt yayın isteğinin dönüşüdür. Finality süresi ilk gözlemi ifade eder. Yerel Anvil kayıtları testnet kanıtı dizinine yazılmaz.
 
-## Ölçümler ve süre kararı
+## Geçmiş V1 ölçümleri ve süre kararı
 
 12 Foundry ve 60 Node testi geçti. Lint, build, geliştirme sunucusu, üretimde /health ve /multiplayer başarılı. Dört hesaplı Anvil smoke testi geçti. RaceRoom ABI derleme çıktısıyla aynı. İki oyunculu Anvil karşılaştırmasında her tur altı işlem içerdi. Blok aralığı 1 saniye, iki onay, otomatik imza ve hızlandırılmış aşama geçişleri kullanıldı.
 

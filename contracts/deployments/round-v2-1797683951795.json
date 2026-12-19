@@ -1,0 +1,166 @@
+{
+  "rulesVersion": 2,
+  "chainId": 10143,
+  "address": "0x86aceBc81880B4Ff0eBe0584943db87FeFd8d324",
+  "serial": false,
+  "transactions": [
+    {
+      "action": "createRound",
+      "seat": 0,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:39:12.378Z",
+      "hash": "0xd0aa66facfc5de2e219e7c0557725f86d579be46b1fa688b75b59aecd0c3a2a4",
+      "explorer": "https://testnet.monadscan.com/tx/0xd0aa66facfc5de2e219e7c0557725f86d579be46b1fa688b75b59aecd0c3a2a4",
+      "hashReceivedAt": "2026-12-19T12:39:13.104Z",
+      "receiptStatus": "success",
+      "receiptMs": 2821,
+      "gasUsed": "327313",
+      "blockNumber": "89510758",
+      "confirmedMs": 3409,
+      "finalizedMs": 3571,
+      "blockTime": 1797683953
+    },
+    {
+      "action": "commit",
+      "seat": 0,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:39:22.700Z",
+      "hash": "0x70e0b225ff1168d6b6793be185de869ca4dbb66f3b13a176a72859daed1a4e84",
+      "explorer": "https://testnet.monadscan.com/tx/0x70e0b225ff1168d6b6793be185de869ca4dbb66f3b13a176a72859daed1a4e84",
+      "hashReceivedAt": "2026-12-19T12:39:24.914Z",
+      "receiptStatus": "success",
+      "receiptMs": 3819,
+      "gasUsed": "68112",
+      "blockNumber": "89510797",
+      "confirmedMs": 4643,
+      "finalizedMs": 4797,
+      "blockTime": 1797683965
+    },
+    {
+      "action": "commit",
+      "seat": 1,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:39:22.857Z",
+      "hash": "0x6842b8ebbb34d92be3bcb50fabe10b593c6d890b55ed41aa7bde0bf3d85f31b9",
+      "explorer": "https://testnet.monadscan.com/tx/0x6842b8ebbb34d92be3bcb50fabe10b593c6d890b55ed41aa7bde0bf3d85f31b9",
+      "hashReceivedAt": "2026-12-19T12:39:24.903Z",
+      "receiptStatus": "success",
+      "receiptMs": 2453,
+      "gasUsed": "68112",
+      "blockNumber": "89510797",
+      "confirmedMs": 4472,
+      "finalizedMs": 4639,
+      "blockTime": 1797683965
+    },
+    {
+      "action": "reveal",
+      "seat": 0,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:39:33.527Z",
+      "hash": "0x84a9cfb39c59a97be639745cd614f62c66989a7e632e87dbb40ff8223e6c19d9",
+      "explorer": "https://testnet.monadscan.com/tx/0x84a9cfb39c59a97be639745cd614f62c66989a7e632e87dbb40ff8223e6c19d9",
+      "hashReceivedAt": "2026-12-19T12:39:35.200Z",
+      "receiptStatus": "success",
+      "receiptMs": 3223,
+      "gasUsed": "142363",
+      "blockNumber": "89510832",
+      "confirmedMs": 4456,
+      "finalizedMs": 4997,
+      "blockTime": 1797683975
+    },
+    {
+      "action": "reveal",
+      "seat": 1,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:39:33.708Z",
+      "hash": "0x91f0ec3725d99c5e766f4d27eea01d0c3015ad53cfd1cd21abd4d7ec39ae2b29",
+      "explorer": "https://testnet.monadscan.com/tx/0x91f0ec3725d99c5e766f4d27eea01d0c3015ad53cfd1cd21abd4d7ec39ae2b29",
+      "hashReceivedAt": "2026-12-19T12:39:35.199Z",
+      "receiptStatus": "success",
+      "receiptMs": 2158,
+      "gasUsed": "142369",
+      "blockNumber": "89510832",
+      "confirmedMs": 3186,
+      "finalizedMs": 3806,
+      "blockTime": 1797683975
+    },
+    {
+      "action": "resolve",
+      "seat": 0,
+      "status": "success",
+      "submitStartedAt": "2026-12-19T12:39:43.655Z",
+      "hash": "0xf34295a9f76813dfface2db6517ae24d77a563e7458aa8fca3e39c519a14a15a",
+      "explorer": "https://testnet.monadscan.com/tx/0xf34295a9f76813dfface2db6517ae24d77a563e7458aa8fca3e39c519a14a15a",
+      "hashReceivedAt": "2026-12-19T12:39:44.438Z",
+      "receiptStatus": "success",
+      "receiptMs": 1143,
+      "gasUsed": "129241",
+      "blockNumber": "89510862",
+      "confirmedMs": 1397,
+      "finalizedMs": 2332,
+      "blockTime": 1797683984
+    }
+  ],
+  "verified": true,
+  "chainRoundId": 2,
+  "commitDeadline": 1797683973,
+  "revealDeadline": 1797683983,
+  "commitMs": 4885,
+  "commitRemainingSeconds": 8,
+  "revealMs": 5075,
+  "revealRemainingSeconds": 8,
+  "layout": {
+    "trackHash": "0x3e2aa6ab4c40dc559cb9c59cda4fab74c6372abe5bc425080da5304edbc9448f",
+    "placements": [
+      {
+        "playerId": "0",
+        "trapType": 1,
+        "slotId": 4,
+        "primary": true
+      },
+      {
+        "playerId": "1",
+        "trapType": 3,
+        "slotId": 14,
+        "primary": false
+      }
+    ],
+    "balances": {
+      "0": 90,
+      "1": 80
+    },
+    "strategies": {
+      "0": {
+        "engine": 1,
+        "turbo": 1,
+        "tires": 0,
+        "armor": 0,
+        "bombs": 1,
+        "nitros": 2,
+        "shields": 0,
+        "trapType": 1,
+        "primarySlot": 4,
+        "fallbackSlot": 10
+      },
+      "1": {
+        "engine": 0,
+        "turbo": 0,
+        "tires": 1,
+        "armor": 1,
+        "bombs": 0,
+        "nitros": 0,
+        "shields": 2,
+        "trapType": 3,
+        "primarySlot": 4,
+        "fallbackSlot": 14
+      }
+    },
+    "mkrBalances": {
+      "0": 0,
+      "1": 40
+    }
+  },
+  "totalMs": 37648,
+  "totalGas": "877510",
+  "meanConfirmationMs": 3594
+}

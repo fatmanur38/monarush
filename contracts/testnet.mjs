@@ -72,7 +72,19 @@ export function assertV2Abi(actual) {
     )
   assert.deepEqual(normalize(actual), normalize(v2Abi))
 }
-export async function setup() {
+export async function idleNonce(client, address) {
+  const count = (blockTag) => client.getTransactionCount({ address, blockTag })
+  const latest = await count('latest')
+  const nonce = await count('pending')
+  requireSafe(
+    nonce === latest,
+    'Pending transaction. Check the account before retrying.',
+  )
+  console.log('Testnet account', address, 'nonce', nonce)
+  return nonce
+}
+
+export function deploymentEnv() {
   const file = new URL('./.env.testnet', import.meta.url)
   const env = { ...process.env }
   if (existsSync(file)) {
@@ -80,14 +92,35 @@ export async function setup() {
       (statSync(file).mode & 0o077) === 0,
       'Run chmod 600 contracts/.env.testnet',
     )
-    Object.assign(env, parseEnv(readFileSync(file, 'utf8')))
+    const values = parseEnv(readFileSync(file, 'utf8'))
+    // A one-command nonce reservation takes precedence over the template.
+    if (process.env.VEHICLE_RESERVED_NONCE) delete values.VEHICLE_RESERVED_NONCE
+    Object.assign(env, values)
   }
   const rpc = env.MONAD_RPC_URL || 'https://testnet-rpc.monad.xyz'
   requireSafe(new URL(rpc).protocol === 'https:', 'HTTPS RPC required')
-  const transport = http(rpc, { retryCount: 0, timeout: 6000 })
+  return { ...env, MONAD_RPC_URL: rpc }
+}
+
+export async function setup() {
+  const env = deploymentEnv()
+  const rpc = env.MONAD_RPC_URL
+  const reads = http(rpc, { retryCount: 3, retryDelay: 200, timeout: 6000 })
+  const transport = (options) => {
+    const single = http(rpc, { retryCount: 0, timeout: 6000 })(options)
+    const reader = reads(options)
+    return {
+      ...single,
+      request: (request, config) =>
+        /^eth_(get|chainId|estimateGas|gasPrice|feeHistory|maxPriorityFeePerGas|blockNumber|call)/.test(request.method)
+          ? reader.request(request, config)
+          : single.request(request, config),
+    }
+  }
   const client = createPublicClient({
     chain,
-    transport,
+    // Retry transient read failures without replaying wallet submissions.
+    transport: reads,
     pollingInterval: 300,
     cacheTime: 0,
   })
