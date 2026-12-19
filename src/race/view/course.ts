@@ -1,3 +1,5 @@
+import { Feed, sources, type Source } from '../effects/feed';
+import { hazard, skid } from '../effects/hazards';
 import { pickup } from '../effects/pickups';
 import { Sparks, release } from '../effects/visuals';
 import type { Kit } from '../adapter';
@@ -88,7 +90,48 @@ export function course(kit: Kit): CustomLayerInterface {
     scene.add(item.group);
     return item;
   });
-  const hazards: T.Group[] = [];
+  const hazards = kit.traps.map((t) => {
+    const h = hazard(t.kind);
+    h.group.position.set(t.x - gates[0].x, t.y - gates[0].y, 0);
+    h.group.rotation.z = -t.heading;
+    scene.add(h.group);
+    return h;
+  });
+  const feed = new Feed();
+  let source: Source | undefined;
+  let iceUntil = 0,
+    lastIce = 0;
+  const vehicle = new T.Vector3();
+  function locate() {
+    if (!source) return;
+    const mc = MercatorCoordinate.fromLngLat(source.driver);
+    vehicle.set((mc.x - origin.x) / scale, (origin.y - mc.y) / scale, 0);
+  }
+  function impact(kind: string, end: number) {
+    if (kind === 'ice') iceUntil = end;
+    const name =
+      kind === 'ice'
+        ? 'Buz'
+        : kind === 'mine'
+          ? 'Mayın'
+          : kind === 'barrier'
+            ? 'Bariyer'
+            : '';
+    if (!name) return;
+    let closest = -1,
+      distance = Infinity;
+    locate();
+    kit.traps.forEach((trap, i) => {
+      if (trap.kind !== name) return;
+      const d = hazards[i].group.position.distanceToSquared(vehicle);
+      if (d < distance) {
+        distance = d;
+        closest = i;
+      }
+    });
+    if (closest >= 0) hazards[closest].impact(particles, performance.now());
+  }
+
   let last = 0;
   function animate() {
     const now = Date.now();
@@ -99,37 +142,14 @@ export function course(kit: Kit): CustomLayerInterface {
     crates.forEach((item, i) =>
       item.update(now, kit.available[i], i, particles),
     );
-    kit.traps.forEach((t, i) => {
-      if (!hazards[i]) {
-        const g = group(t);
-        if (t.kind === 'Mayın') {
-          block(g, 0x272243, 0, 0, 0.22, 1.6, 1.6, 0.4).rotation.z = 0.785;
-          block(g, 0xff2255, 0, 0, 0.48, 0.72, 0.72, 0.18);
-          for (let j = 0; j < 4; j++)
-            block(g, 0xff2255, 0, 0, 0.14, 2.4, 0.15, 0.1).rotation.z =
-              j * 0.785;
-        } else if (t.kind === 'Buz') {
-          block(g, 0x19ceff, 0, 0, 0.09, 2, 3, 0.1);
-          for (let j = -1; j <= 1; j++)
-            block(g, white, 0, j, 0.16, 1.8, 0.15, 0.03).rotation.z = 0.42;
-        } else {
-          block(g, 0x281638, 0, 0, 0.65, 2, 0.38, 1.3);
-          for (let j = -1; j <= 1; j++)
-            block(
-              g,
-              orange,
-              j * 0.57,
-              -0.22,
-              0.65,
-              0.29,
-              0.1,
-              1.27,
-            ).rotation.y = 0.32;
-        }
-        hazards.push(g);
-      }
-      hazards[i].visible = t.active;
-    });
+    locate();
+    hazards.forEach((h, i) => h.update(kit.traps[i].active, frame));
+    if (source && now < iceUntil && frame - lastIce > 55) {
+      const { speed, heading } = source.driver;
+      if (Math.abs(speed) > 1)
+        skid(particles, vehicle.x, vehicle.y, heading, speed);
+      lastIce = frame;
+    }
   }
   const origin = MercatorCoordinate.fromLngLat(pose(gates[0])),
     scale = origin.meterInMercatorCoordinateUnits();
@@ -142,6 +162,8 @@ export function course(kit: Kit): CustomLayerInterface {
     type: 'custom',
     renderingMode: '3d',
     onAdd(map, context) {
+      source = sources.get(map);
+      if (source) feed.connect(source, impact, () => {});
       renderer = new T.WebGLRenderer({ canvas: map.getCanvas(), context });
       renderer.autoClear = false;
     },
@@ -154,6 +176,7 @@ export function course(kit: Kit): CustomLayerInterface {
       renderer.render(scene, camera);
     },
     onRemove() {
+      feed.close();
       release(scene);
       renderer.dispose();
     },

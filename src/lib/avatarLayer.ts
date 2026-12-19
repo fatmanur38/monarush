@@ -1,3 +1,4 @@
+import { register } from '../race/effects/feed';
 import { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import {
@@ -31,6 +32,7 @@ export class AvatarLayer implements CustomLayerInterface {
   type = 'custom' as const;
   renderingMode = '3d' as const;
 
+  private unregister?: () => void;
   private map!: MlMap;
   private district?: District;
   private streets?: Streetscape;
@@ -71,6 +73,12 @@ export class AvatarLayer implements CustomLayerInterface {
     carLighting(this.scene);
 
     this.installCar();
+    this.unregister = register(map, {
+      driver: this.controller.state,
+      room: this.room,
+      vehicle: () => this.car.vehicle,
+      offset: 0,
+    });
     this.scene.add(this.tracks.mesh, this.exhaust.mesh);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -188,6 +196,7 @@ export class AvatarLayer implements CustomLayerInterface {
   }
 
   onRemove() {
+    this.unregister?.();
     this.unsubscribe?.();
     this.remotes?.dispose();
     this.streets?.dispose();
