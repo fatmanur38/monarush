@@ -177,7 +177,10 @@ export default function Garage({
           {configured && (
             <button
               disabled={state.busy}
-              onClick={() => market.connect(injected())}
+              onClick={() => {
+                close.current?.focus();
+                void market.connect(injected());
+              }}
             >
               {state.account ? 'Yenile' : 'Cüzdan bağla'}
             </button>
@@ -200,8 +203,10 @@ export default function Garage({
             className="vm-action"
             disabled={preview === vehicle}
             onClick={() => {
-              if (market.select(item.vehicleId, () => choose('rio')))
+              if (market.select(item.vehicleId, () => choose('rio'))) {
+                close.current?.focus();
                 choose(preview);
+              }
             }}
           >
             {preview === vehicle ? 'SEÇİLİ' : 'ARACI SEÇ'}
@@ -210,7 +215,10 @@ export default function Garage({
           <button
             className="vm-action"
             disabled={state.busy || !configured || !state.account}
-            onClick={() => market.buy(item.vehicleId)}
+            onClick={() => {
+              close.current?.focus();
+              void market.buy(item.vehicleId);
+            }}
           >
             {state.busy
               ? 'BEKLENİYOR…'
