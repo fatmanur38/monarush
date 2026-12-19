@@ -1,3 +1,5 @@
+import { Network } from '../network';
+import { NetworkRoom } from './NetworkRoom';
 import { Race, type Scene } from './Race';
 import { Planner } from './Planner';
 import { localAdapter } from '../local';
@@ -27,10 +29,18 @@ export function Menu({
   const state = useSyncExternalStore(room.subscribe, room.getSnapshot);
   const [name, setName] = useState(sessionStorage.driver || '');
   const [code, setCode] = useState('');
-  const [copied, setCopied] = useState(false);
+
   const [settings, setSettings] = useState(false);
-  const online = state.status === 'online';
-  const disabled = !ready || !name.trim() || state.status === 'connecting';
+  const [network, setNetwork] = useState<Network>();
+  useEffect(() => () => network?.close(), [network]);
+  function enter(create: boolean) {
+    const next = new Network(room, 'local', name.trim());
+    setNetwork(next);
+    if (create) room.create(name, next.mode);
+    else room.join(name, code, next.mode);
+  }
+  const disabled =
+    !scene || !ready || !name.trim() || state.status === 'connecting';
   const [link, setLink] = useState<Adapter>();
   const [layout, start] = useState<Layout>();
   useEffect(() => () => link?.close(), [link]);
@@ -50,6 +60,18 @@ export function Menu({
       if (map.style) map.stop();
     };
   }, [scene, link]);
+  if (network && scene)
+    return (
+      <NetworkRoom
+        link={network}
+        scene={scene}
+        exit={() => {
+          network.close();
+          room.leave();
+          setNetwork(undefined);
+        }}
+      />
+    );
   if (link)
     return (
       <div className="rush">
@@ -96,76 +118,44 @@ export function Menu({
         </h1>
         <h3>Every Street Is a Racetrack</h3>
         <div className="panel">
-          {online ? (
-            <>
-              <small>ODA KODU</small>
-              <h2>{state.room}</h2>
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(state.room);
-                    setCopied(true);
-                  } catch {
-                    window.prompt('Oda kodunu kopyala', state.room);
-                  }
-                }}
-              >
-                {copied ? 'Kopyalandı' : 'Kodu kopyala'}
-              </button>
-              <p>
-                {name} / {state.peers[0]?.name || 'Arkadaşını bekliyorsun…'}
-              </p>
-              <button
-                onClick={() => {
-                  setCopied(false);
-                  room.leave();
-                }}
-              >
-                Odadan ayrıl
-              </button>
-            </>
-          ) : (
-            <>
-              <label>
-                Oyuncu adı
-                <input
-                  maxLength={24}
-                  placeholder="Pilot adını yaz"
-                  value={name}
-                  onChange={(e) => {
-                    sessionStorage.driver = e.target.value;
-                    setName(e.target.value);
-                  }}
-                />
-              </label>
-              <button
-                className="hot"
-                disabled={disabled}
-                onClick={() => room.create(name)}
-              >
-                {ready ? 'Oda oluştur  ↗' : 'Kayseri yükleniyor…'}
-              </button>
-              <div className="pair">
-                <input
-                  aria-label="Oda kodu"
-                  placeholder="Oda kodu"
-                  maxLength={8}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                />
-                <button
-                  disabled={disabled || code.length !== 8}
-                  onClick={() => room.join(name, code)}
-                >
-                  Odaya katıl
-                </button>
-              </div>
-              {state.error && <p role="alert">{state.error}</p>}
-            </>
-          )}
+          <label>
+            Oyuncu adı
+            <input
+              maxLength={24}
+              placeholder="Pilot adını yaz"
+              value={name}
+              onChange={(e) => {
+                sessionStorage.driver = e.target.value;
+                setName(e.target.value);
+              }}
+            />
+          </label>
           <button
             className="hot"
-            disabled={!scene || !ready || (online && !state.peers.length)}
+            disabled={disabled}
+            onClick={() => enter(true)}
+          >
+            {ready ? 'Oda oluştur  ↗' : 'Kayseri yükleniyor…'}
+          </button>
+          <div className="pair">
+            <input
+              aria-label="Oda kodu"
+              placeholder="Oda kodu"
+              maxLength={8}
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+            <button
+              disabled={disabled || code.length !== 8}
+              onClick={() => enter(false)}
+            >
+              Odaya katıl
+            </button>
+          </div>
+          {state.error && <p role="alert">{state.error}</p>}
+          <button
+            className="hot"
+            disabled={!scene || !ready}
             onClick={() =>
               setLink(
                 connect(
@@ -176,7 +166,7 @@ export function Menu({
               )
             }
           >
-            {online ? 'Yarışa hazırlan' : 'Tek kişilik yarış'}
+            Tek kişilik yarış
           </button>
           <button onClick={free}>Serbest sürüş →</button>
           <div className="pair">

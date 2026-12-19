@@ -56,70 +56,7 @@ export function Planner({
         <h2>Gizli sabotaj</h2>
         <h3>Sivas Bulvarı / {lengthMeters} m</h3>
         <fieldset className="panel" disabled={locked}>
-          <svg viewBox="0 0 340 150" aria-label="Üstten pist görünümü">
-            <polyline
-              points={preview.map((p) => p.join(',')).join(' ')}
-              stroke="#7764ac"
-              strokeWidth="24"
-              fill="none"
-            />
-            {preview.map((p, i) => (
-              <g key={i} transform={`translate(${p[0]} ${p[1]})`}>
-                <circle
-                  r="10"
-                  fill={
-                    Math.floor(plan.primarySlot / 3) === i
-                      ? '#ff762f'
-                      : Math.floor(plan.fallbackSlot / 3) === i
-                        ? '#8653fd'
-                        : '#16132b'
-                  }
-                />
-                <text textAnchor="middle" y="4" fontSize="11" fill="white">
-                  {!i ? 'S' : i === gates.length - 1 ? 'F' : i + 1}
-                </text>
-              </g>
-            ))}
-          </svg>
-          <div className="pair">
-            {(Object.keys(traps).map(Number) as TrapType[]).map((trapType) => (
-              <button
-                key={trapType}
-                className={trapType === plan.trapType ? 'hot' : ''}
-                onClick={() => setPlan({ ...plan, trapType })}
-              >
-                {traps[trapType].name} −{traps[trapType].cost}
-              </button>
-            ))}
-          </div>
-          <div className="pair">
-            {(['primarySlot', 'fallbackSlot'] as const).map((key) => (
-              <label key={key}>
-                {key === 'primarySlot' ? 'Ana' : 'Yedek'} yuva
-                <select
-                  value={plan[key]}
-                  onChange={(e) =>
-                    setPlan({ ...plan, [key]: Number(e.target.value) })
-                  }
-                >
-                  {slots.map(({ slotId, label }) => (
-                    <option
-                      key={slotId}
-                      disabled={
-                        plan[
-                          key === 'primarySlot' ? 'fallbackSlot' : 'primarySlot'
-                        ] === slotId
-                      }
-                      value={slotId}
-                    >
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-          <b>Enerji 100 → {100 - traps[plan.trapType].cost}</b>
+          <Choices plan={plan} setPlan={setPlan} />
           {link.peer && (
             <span>
               {peerName} · {other ? 'Hazır' : 'Bekleniyor'}
@@ -132,5 +69,82 @@ export function Planner({
         </fieldset>
       </section>
     </div>
+  );
+}
+
+export function Choices({
+  plan,
+  setPlan,
+}: {
+  plan: Plan;
+  setPlan: (plan: Plan) => void;
+}) {
+  return (
+    <>
+      <svg viewBox="0 0 340 150" aria-label="Üstten pist görünümü">
+        <polyline
+          points={preview.map((p) => p.join(',')).join(' ')}
+          stroke="#7764ac"
+          strokeWidth="24"
+          fill="none"
+        />
+        {preview.map((p, i) => (
+          <g key={i} transform={`translate(${p[0]} ${p[1]})`}>
+            <circle
+              r="10"
+              fill={
+                Math.floor(plan.primarySlot / 3) === i
+                  ? '#ff762f'
+                  : Math.floor(plan.fallbackSlot / 3) === i
+                    ? '#8653fd'
+                    : '#16132b'
+              }
+            />
+            <text textAnchor="middle" y="4" fontSize="11" fill="white">
+              {!i ? 'S' : i === gates.length - 1 ? 'F' : i + 1}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <div className="pair">
+        {(Object.keys(traps).map(Number) as TrapType[]).map((trapType) => (
+          <button
+            key={trapType}
+            className={trapType === plan.trapType ? 'hot' : ''}
+            onClick={() => setPlan({ ...plan, trapType })}
+          >
+            {traps[trapType].name} −{traps[trapType].cost}
+          </button>
+        ))}
+      </div>
+      <div className="pair">
+        {(['primarySlot', 'fallbackSlot'] as const).map((key) => (
+          <label key={key}>
+            {key === 'primarySlot' ? 'Ana' : 'Yedek'} yuva
+            <select
+              value={plan[key]}
+              onChange={(e) =>
+                setPlan({ ...plan, [key]: Number(e.target.value) })
+              }
+            >
+              {slots.map(({ slotId, label }) => (
+                <option
+                  key={slotId}
+                  disabled={
+                    plan[
+                      key === 'primarySlot' ? 'fallbackSlot' : 'primarySlot'
+                    ] === slotId
+                  }
+                  value={slotId}
+                >
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <b>Enerji 100 → {100 - traps[plan.trapType].cost}</b>
+    </>
   );
 }
