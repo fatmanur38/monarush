@@ -1,3 +1,4 @@
+import { equipment } from '../effects/items';
 import { useEffect, useState } from 'react';
 import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
@@ -24,6 +25,13 @@ export function Race({
   retry: () => void;
 }) {
   const [hud, show] = useState({
+    item: '',
+    notice: '',
+    boost: false,
+    energy: layout.balances[link.id],
+    used: 0,
+    shield: false,
+    wait: 0,
     ms: -3000,
     next: 1,
     speed: 0,
@@ -53,13 +61,15 @@ export function Race({
     };
     reset();
     let previous = { ...s };
-    map.addLayer(course());
+    const kit = equipment(link, layout, s);
+    map.addLayer(course(kit));
     const off = link.listen((e) => {
       if (e.type === 'race:progress' && e.nextGate) opponent = e.nextGate;
       if (e.type === 'race:finish' && e.elapsedMs) other = e.elapsedMs;
     });
     function key(e: KeyboardEvent) {
       if (!running || e.repeat) return;
+      kit.key(e.code);
       if (e.code === 'KeyR') {
         e.stopImmediatePropagation();
         reset();
@@ -83,7 +93,9 @@ export function Race({
         (other && (!finish || other < finish)) || (!finish && opponent > next)
           ? 2
           : 1;
+      if (!finish) map.triggerRepaint();
       show({
+        ...kit.read(now),
         next,
         rank,
         ms,
@@ -98,6 +110,7 @@ export function Race({
     const unsubscribe = scene.onMove(() => {
       if (!running) return;
       const now = Date.now();
+      kit.move(previous, now);
       if (crosses(relative(previous, gates[next]), relative(s, gates[next]))) {
         next++;
         link.send({
@@ -122,6 +135,7 @@ export function Race({
     return () => {
       unsubscribe();
       clearInterval(timer);
+      kit.off();
       off();
       window.removeEventListener('keydown', key, true);
       bike.setPaused(true);
@@ -137,6 +151,7 @@ export function Race({
           <h2>
             FİNİŞ · {hud.rank}/{count}
           </h2>
+          <p>{hud.used} ekipman kullanıldı</p>
           <p>Sen · {seconds(hud.ms)}</p>
           {link.peer && (
             <p>Rakip · {hud.other ? seconds(hud.other) : 'Bekleniyor'}</p>
@@ -148,7 +163,7 @@ export function Race({
       </main>
     );
   return (
-    <div className="raceHud">
+    <div className={hud.boost ? 'raceHud nitro' : 'raceHud'}>
       <div className="timing">
         <small>Yerel simülasyon</small>
         <strong>
@@ -175,10 +190,14 @@ export function Race({
       )}
       <div className="speed">
         <strong>{hud.speed} km/h</strong>
-        {hud.drift > 0 && <i>Drift {hud.drift}°</i>}Enerji ·{' '}
-        {layout.balances[link.id]}
+        {hud.drift > 0 && <i>Drift {hud.drift}°</i>}Enerji · {hud.energy}
       </div>
-      <div className="power">WASD · Space drift · R son kapı</div>
+      <div className="power">
+        <small>{hud.notice || 'F · ' + (hud.item || 'Kutu bekleniyor')}</small>
+        {hud.shield && ' ◈ Kalkan aktif'}
+        <b>Shift · Nitro {hud.wait ? hud.wait + ' sn' : '−15'}</b>Space drift ·
+        R son kapı
+      </div>
     </div>
   );
 }

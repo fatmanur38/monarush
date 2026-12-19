@@ -1,8 +1,11 @@
+import type { equipment } from '../effects/items';
 import * as T from 'three';
 import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl';
-import { gates, pose, type Pos } from '../track';
+import { boxes, gates, pose, type Pos } from '../track';
 
-export function course(): CustomLayerInterface {
+export function course(
+  kit: ReturnType<typeof equipment>,
+): CustomLayerInterface {
   const scene = new T.Scene(),
     camera = new T.Camera();
   const cube = new T.BoxGeometry();
@@ -62,6 +65,61 @@ export function course(): CustomLayerInterface {
         );
     else block(g, c, 0, 0, 0.06, 7, 0.18, 0.05);
   });
+  const crates = boxes.map((p) => {
+    const g = group(p);
+    block(g, 0x4215ba, 0, 0, 0, 1.25, 1.25, 1.25);
+    for (const sign of [-1, 1]) {
+      for (const z of [-0.6, 0.6]) block(g, orange, 0, 0, z, 1.33, 1.33, 0.12);
+      for (const [w, h] of [
+        [0.8, 0.2],
+        [0.2, 0.8],
+      ]) {
+        block(g, white, 0, 0.64 * sign, 0, w, 0.06, h);
+        block(g, white, 0.64 * sign, 0, 0, 0.06, w, h);
+      }
+    }
+    return g;
+  });
+  const hazards: T.Group[] = [];
+  function animate() {
+    const now = Date.now();
+    crates.forEach((g, i) => {
+      g.visible = kit.available[i] <= now;
+      g.rotation.z = now * 0.002 + i;
+      g.position.z = 1.32 + 0.19 * Math.sin(now * 0.004 + i);
+    });
+    kit.traps.forEach((t, i) => {
+      if (!hazards[i]) {
+        const g = group(t);
+        if (t.kind === 'Mayın') {
+          block(g, 0x272243, 0, 0, 0.22, 1.6, 1.6, 0.4).rotation.z = 0.785;
+          block(g, 0xff2255, 0, 0, 0.48, 0.72, 0.72, 0.18);
+          for (let j = 0; j < 4; j++)
+            block(g, 0xff2255, 0, 0, 0.14, 2.4, 0.15, 0.1).rotation.z =
+              j * 0.785;
+        } else if (t.kind === 'Buz') {
+          block(g, 0x19ceff, 0, 0, 0.09, 2, 3, 0.1);
+          for (let j = -1; j <= 1; j++)
+            block(g, white, 0, j, 0.16, 1.8, 0.15, 0.03).rotation.z = 0.42;
+        } else {
+          block(g, 0x281638, 0, 0, 0.65, 2, 0.38, 1.3);
+          for (let j = -1; j <= 1; j++)
+            block(
+              g,
+              orange,
+              j * 0.57,
+              -0.22,
+              0.65,
+              0.29,
+              0.1,
+              1.27,
+            ).rotation.y = 0.32;
+        }
+        hazards.push(g);
+      }
+      hazards[i].visible = t.active;
+    });
+  }
   const origin = MercatorCoordinate.fromLngLat(pose(gates[0])),
     scale = origin.meterInMercatorCoordinateUnits();
   const model = new T.Matrix4()
@@ -77,6 +135,7 @@ export function course(): CustomLayerInterface {
       renderer.autoClear = false;
     },
     render(_, args) {
+      animate();
       camera.projectionMatrix
         .fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(model);

@@ -211,3 +211,12 @@
     top: 18%;
   }
 }
+.raceHud.nitro {
+  box-shadow: inset 0 0 12vw #6934ffac;
+  animation: boost 0.24s infinite alternate;
+}
+@keyframes boost {
+  to {
+    box-shadow: inset 0 0 9vw #00caff91;
+  }
+}
