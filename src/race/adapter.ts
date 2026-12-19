@@ -1,0 +1,61 @@
+import type { Pos } from './track';
+import type { BikeState } from '../lib/BikeController';
+
+export const traps = {
+  1: { name: 'Mayın', cost: 10 },
+  2: { name: 'Buz', cost: 15 },
+  3: { name: 'Bariyer', cost: 20 },
+} as const;
+export type TrapType = keyof typeof traps;
+export type Plan = {
+  trapType: TrapType;
+  primarySlot: number;
+  fallbackSlot: number;
+};
+export type Layout = {
+  placements: {
+    playerId: string;
+    slotId: number;
+    trapType: TrapType;
+    primary: boolean;
+  }[];
+  balances: Record<string, number>;
+  startsAtMs: number;
+};
+export interface Kit {
+  move: (prev: BikeState, now: number) => void;
+  key: (code: string) => void;
+  available: number[];
+  traps: (Pos & { kind: string; active: boolean })[];
+  off: () => void;
+  read: (now: number) => {
+    item: string;
+    energy: number;
+    shield: boolean;
+    used: number;
+    boost: boolean;
+    notice: string;
+    wait: number;
+  };
+}
+export interface Adapter {
+  id: string;
+  peer: string;
+  label: string;
+  hint: string;
+  close: () => void;
+  prepare: (
+    locked: boolean,
+    plan: Plan,
+    ready: (value: boolean) => void,
+    start: (layout: Layout) => void,
+  ) => () => void;
+  equipment: (layout: Layout, state: BikeState) => Kit;
+  progress: (nextGate: number, elapsedMs: number, distance: number) => void;
+  finish: (elapsedMs: number) => void;
+  watch: (
+    progress: (gate: number, distance: number) => void,
+    finish: (ms: number) => void,
+  ) => () => void;
+}
+export type Connect = (room: string, id: string, peer: string) => Adapter;

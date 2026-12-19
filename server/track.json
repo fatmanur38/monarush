@@ -1,0 +1,12 @@
+{
+  "trackId":"kayseri-sivas-v1",
+  "origin":[35.5,38.725],
+  "startMeters":[295,115],
+  "direction":[0.9347,0.3555],
+  "gates":[0,50,100,150,200,250],
+  "boxes":[25,125,225],
+  "offsets":[-3,0,3],
+  "nextMasks":[3,7,6],
+  "startMask":2,
+  "rulesVersion":1
+}

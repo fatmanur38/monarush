@@ -1,11 +1,6 @@
 import { trackId, type Pos } from './track.ts';
-export const costs = { Mayın: 10, Buz: 15, Bariyer: 20 };
-export type Plan = { kind: keyof typeof costs; main: string; backup: string };
-export type Layout = {
-  placements: { slotId: string; kind: Plan['kind'] }[];
-  balances: Record<string, number>;
-  startsAtMs: number;
-};
+import { traps, type Plan, type Layout, type Connect } from './adapter.ts';
+import { equipment } from './effects/items.ts';
 export type Packet = {
   type: `race:${string}`;
   version: 1;
@@ -24,7 +19,7 @@ export type Packet = {
   boxId?: number;
   endsAtMs?: number;
 };
-export interface Adapter {
+export interface LocalBus {
   id: string;
   peer: string;
   roundId: string;
@@ -32,10 +27,12 @@ export interface Adapter {
   listen: (fn: (event: Packet) => void) => () => void;
 }
 // Only tabs of the same origin/profile participate. No chain or server authority.
-export function localAdapter(room: string, id: string, peer: string) {
-  const channel = peer ? new BroadcastChannel('monarush-' + room) : null;
+export const localAdapter: Connect = (room, id, peer) => {
+  const channel = peer
+    ? new BroadcastChannel('monarush-v1-numeric-' + room)
+    : null;
   const bus = new EventTarget();
-  const adapter: Adapter = {
+  const adapter: LocalBus = {
     id,
     peer,
     roundId: crypto.randomUUID(),
@@ -65,17 +62,73 @@ export function localAdapter(room: string, id: string, peer: string) {
       )
         bus.dispatchEvent(new MessageEvent('packet', { data }));
     };
-  return Object.assign(adapter, { close: () => channel?.close() });
-}
+  const link = adapter;
+  return {
+    id,
+    peer,
+    label: 'Yerel simülasyon',
+    hint: ' · Aynı profilde iki sekme',
+    close: () => channel?.close(),
+    equipment: (layout, state) => equipment(link, layout, state),
+    progress: (nextGate, elapsedMs, distance) =>
+      link.send({ type: 'race:progress', nextGate, elapsedMs, distance }),
+    finish: (elapsedMs) => link.send({ type: 'race:finish', elapsedMs }),
+    watch: (progress, finish) =>
+      link.listen((e) => {
+        if (e.type === 'race:progress' && e.nextGate)
+          progress(e.nextGate, e.distance ?? Infinity);
+        if (e.type === 'race:finish' && e.elapsedMs) finish(e.elapsedMs);
+      }),
+    prepare(locked, plan, setOther, start) {
+      const { id, peer } = link;
+      if (!peer) {
+        if (locked) start(mockLayout([[id, plan]]));
+        return () => {};
+      }
+      // The lower player ID supplies the round ID. Share a plan only once both lock.
+      const host = id < peer;
+      const ready = () => link.send({ type: 'race:ready', ready: locked });
+      ready();
+      const timer = setInterval(ready, 500);
+      const off = link.listen((e) => {
+        if (e.type === 'race:ready') {
+          setOther(!!e.ready);
+          if (!host) link.roundId = e.roundId;
+          if (locked && e.ready && !host)
+            link.send({ type: 'race:reveal', plan });
+        }
+        if (locked && host && e.type === 'race:reveal' && e.plan) {
+          const layout = mockLayout([
+            [id, plan],
+            [peer, e.plan],
+          ]);
+          link.send({ type: 'race:layout', layout });
+          start(layout);
+        }
+        if (!host && locked && e.type === 'race:layout' && e.layout)
+          start(e.layout);
+      });
+      return () => {
+        clearInterval(timer);
+        off();
+      };
+    },
+  };
+};
 export function mockLayout(plans: [string, Plan][]): Layout {
   const placements: Layout['placements'] = [],
     balances: Layout['balances'] = {};
   for (const [id, p] of plans) {
-    const slotId = placements.some((t) => t.slotId === p.main)
-      ? p.backup
-      : p.main;
-    placements.push({ kind: p.kind, slotId });
-    balances[id] = 100 - costs[p.kind];
+    const slotId = placements.some((t) => t.slotId === p.primarySlot)
+      ? p.fallbackSlot
+      : p.primarySlot;
+    placements.push({
+      playerId: id,
+      trapType: p.trapType,
+      slotId,
+      primary: slotId === p.primarySlot,
+    });
+    balances[id] = 100 - traps[p.trapType].cost;
   }
   return { placements, balances, startsAtMs: Date.now() + 3300 };
 }

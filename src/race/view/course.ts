@@ -1,11 +1,9 @@
-import type { equipment } from '../effects/items';
+import type { Kit } from '../adapter';
 import * as T from 'three';
 import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl';
-import { boxes, gates, pose, type Pos } from '../track';
+import { boxes, gates, halfWidth, pose, type Pos } from '../track';
 
-export function course(
-  kit: ReturnType<typeof equipment>,
-): CustomLayerInterface {
+export function course(kit: Kit): CustomLayerInterface {
   const scene = new T.Scene(),
     camera = new T.Camera();
   const cube = new T.BoxGeometry();
@@ -43,27 +41,27 @@ export function course(
       line = !i || i === gates.length - 1,
       c = line ? orange : violet;
     for (const sign of [-1, 1]) {
-      block(g, c, sign * 3.65, 0, 2.4, 0.36, 0.45, 4.8);
-      block(g, white, sign * 3.54, -0.24, 2.4, 0.08, 0.02, 4.7);
+      block(g, c, sign * halfWidth, 0, 2.4, 0.36, 0.45, 4.8);
+      block(g, white, sign * (halfWidth - 0.11), -0.24, 2.4, 0.08, 0.02, 4.7);
       for (let j = 0; j < 3; j++)
         block(g, c, sign * 0.53, -8 - j * 2, 0.07, 1.36, 0.4, 0.04).rotation.z =
           -sign * 0.54;
     }
-    block(g, c, 0, 0, 4.8, 7.65, 0.5, 0.55);
-    block(g, white, 0, -0.27, 4.62, 7.5, 0.03, 0.07);
+    block(g, c, 0, 0, 4.8, 2 * halfWidth + 0.35, 0.5, 0.55);
+    block(g, white, 0, -0.27, 4.62, 2 * halfWidth + 0.2, 0.03, 0.07);
     if (line)
-      for (let j = 0; j < 28; j++)
+      for (let j = 0; j < 40; j++)
         block(
           g,
-          (j + Math.floor(j / 14)) % 2 ? white : 0x101022,
-          (j % 14) * 0.5 - 3.25,
-          Math.floor(j / 14) * 0.5,
+          (j + Math.floor(j / 20)) % 2 ? white : 0x101022,
+          (j % 20) * 0.5 - 4.75,
+          Math.floor(j / 20) * 0.5,
           0.06,
           0.5,
           0.5,
           0.04,
         );
-    else block(g, c, 0, 0, 0.06, 7, 0.18, 0.05);
+    else block(g, c, 0, 0, 0.06, 2 * halfWidth, 0.18, 0.05);
   });
   // Batch the static gate pieces by colour. Only the crates and traps change.
   const batches: T.InstancedMesh[] = [];

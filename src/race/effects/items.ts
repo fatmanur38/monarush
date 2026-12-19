@@ -1,17 +1,21 @@
-import { localXY } from '../../lib/district.ts';
-import { boxes, crosses, relative, slots } from '../track.ts';
-import type { Adapter, Layout } from '../local';
+import { traps as types, type Layout } from '../adapter.ts';
+import { boxes, localPosition, crosses, relative, slots } from '../track.ts';
+import type { LocalBus } from '../local';
 import type { BikeState } from '../../lib/BikeController';
 import { MAX_SPEED } from '../../lib/drivePhysics.ts';
 
-export function equipment(link: Adapter, layout: Layout, s: BikeState) {
+function nearBox(s: BikeState, box: (typeof boxes)[number]) {
+  const { along, side } = relative(s, box);
+  return Math.hypot(along, side) <= 6;
+}
+export function equipment(link: LocalBus, layout: Layout, s: BikeState) {
   const available = boxes.map(() => 0);
   const traps = layout.placements.map((t) => ({
     ...slots.find((p) => p.slotId === t.slotId)!,
-    kind: t.kind,
+    kind: types[t.trapType].name,
     active: true,
   }));
-  const items = ['Kalkan', 'Bomba', 'Nitro', 'Mayın', 'Buz'];
+  const items = ['Kalkan', 'Bomba', 'Nitro'];
   let item = '',
     shield = false,
     energy = layout.balances[link.id],
@@ -71,13 +75,7 @@ export function equipment(link: Adapter, layout: Layout, s: BikeState) {
       if (e.effect === 'Bomba') {
         const { along, side } = relative(s, e.position);
         if (Math.hypot(along, side) < 35) impact('Bomba');
-      } else if (e.effect === 'Mayın' || e.effect === 'Buz')
-        traps.push({
-          ...e.position,
-          kind: e.effect,
-          slotId: e.eventId,
-          active: true,
-        });
+      }
     }
   });
   function key(code: string) {
@@ -96,21 +94,8 @@ export function equipment(link: Adapter, layout: Layout, s: BikeState) {
     if (item === 'Kalkan') shield = true;
     else if (item === 'Nitro') boost = now + 2000;
     else {
-      const [x, y] = localXY(s.lng, s.lat);
-      const distance = item === 'Bomba' ? 0 : 5;
-      const position = {
-        x: x - Math.sin(s.heading) * distance,
-        y: y - Math.cos(s.heading) * distance,
-        heading: s.heading,
-      };
+      const position = localPosition(s);
       link.send({ type: 'race:effect', effect: item, position });
-      if (item === 'Mayın' || item === 'Buz')
-        traps.push({
-          ...position,
-          kind: item,
-          slotId: 'drop' + used,
-          active: true,
-        });
     }
     say(item + ' kullanıldı');
     used++;
@@ -123,24 +108,14 @@ export function equipment(link: Adapter, layout: Layout, s: BikeState) {
     if (now < ice) s.slip = 0.22;
     if (now < slow) s.speed *= Math.exp(-dt);
     for (const t of traps) {
-      if (
-        t.active &&
-        crosses(
-          relative(prev, t),
-          relative(s, t),
-          t.kind === 'Bariyer' ? 1.6 : 1.35,
-        )
-      ) {
+      if (t.active && crosses(relative(prev, t), relative(s, t), 1.5)) {
         t.active = false;
         impact(t.kind);
       }
     }
     if (!item)
       boxes.forEach((box, i) => {
-        if (
-          now >= available[i] &&
-          crosses(relative(prev, box), relative(s, box), 2.25)
-        ) {
+        if (now >= available[i] && nearBox(s, box)) {
           if (host) pickup(i, false);
           else link.send({ type: 'race:pickup', boxId: i });
         }

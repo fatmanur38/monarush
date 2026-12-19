@@ -1,10 +1,9 @@
-import { equipment } from '../effects/items';
 import { useEffect, useState } from 'react';
 import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
 import { driftAngle, stopped } from '../../lib/drivePhysics';
-import type { Adapter, Layout } from '../local';
-import { crosses, gates, point, pose, relative } from '../track';
+import { traps, type Adapter, type Layout } from '../adapter';
+import { crosses, gates, pose, relative, slots } from '../track';
 import { course } from './course';
 
 export interface Scene {
@@ -12,6 +11,9 @@ export interface Scene {
   map: CityMap;
   onMove: (fn: () => void) => () => void;
 }
+const firstDistance = Math.round(
+  Math.hypot(gates[1].x - gates[0].x, gates[1].y - gates[0].y),
+);
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + ' s';
 export function Race({
   scene,
@@ -39,7 +41,7 @@ export function Race({
     angle: 0,
     rank: 1,
     done: false,
-    distance: 85,
+    distance: firstDistance,
     other: 0,
   });
   useEffect(() => {
@@ -51,12 +53,9 @@ export function Race({
       finish = 0,
       running = false,
       lastReport = 0,
-      opponentDistance = 85;
+      opponentDistance = firstDistance;
     const reset = () => {
-      const start =
-        next === 1 && link.peer
-          ? point(10, link.id < link.peer ? -1.15 : 1.15)
-          : gates[next - 1];
+      const start = gates[next - 1];
       Object.assign(s, stopped(), pose(start));
       map.jumpTo({
         center: s,
@@ -66,15 +65,17 @@ export function Race({
     };
     reset();
     let previous = { ...s };
-    const kit = equipment(link, layout, s);
+    const kit = link.equipment(layout, s);
     map.addLayer(course(kit));
-    const off = link.listen((e) => {
-      if (e.type === 'race:progress' && e.nextGate) {
-        opponent = e.nextGate;
-        opponentDistance = e.distance ?? Infinity;
-      }
-      if (e.type === 'race:finish' && e.elapsedMs) other = e.elapsedMs;
-    });
+    const off = link.watch(
+      (gate, distance) => {
+        opponent = gate;
+        opponentDistance = distance;
+      },
+      (ms) => {
+        other = ms;
+      },
+    );
     function key(e: KeyboardEvent) {
       if (!running || e.repeat) return;
       kit.key(e.code);
@@ -94,7 +95,7 @@ export function Race({
       }
       const target = relative(s, gates[Math.min(next, gates.length - 1)]);
       const angle =
-        Math.atan2(-target.side, -target.along) +
+        Math.atan2(target.side, -target.along) +
         gates[Math.min(next, gates.length - 1)].heading -
         s.heading;
       const distance = Math.hypot(target.along, target.side);
@@ -112,12 +113,7 @@ export function Race({
           ? 2
           : 1;
       if (link.peer && running && now - lastReport >= 150) {
-        link.send({
-          type: 'race:progress',
-          nextGate: next,
-          elapsedMs: ms,
-          distance,
-        });
+        link.progress(next, ms, distance);
         lastReport = now;
       }
       if (!finish) map.triggerRepaint();
@@ -144,7 +140,7 @@ export function Race({
         if (next === gates.length) {
           finish = now - layout.startsAtMs;
           running = false;
-          link.send({ type: 'race:finish', elapsedMs: finish });
+          link.finish(finish);
           bike.setPaused(true);
           refresh();
         }
@@ -170,7 +166,7 @@ export function Race({
     return (
       <main className="cover">
         <section className="panel">
-          <small>Yerel simülasyon · Sivas Bulvarı</small>
+          <small>{link.label} · Sivas Bulvarı</small>
           <h2>
             FİNİŞ · {hud.rank}/{count}
           </h2>
@@ -188,12 +184,14 @@ export function Race({
   return (
     <div className={hud.boost ? 'raceHud nitro' : 'raceHud'}>
       <div className="timing">
-        <small>Yerel simülasyon</small>
+        <small>{link.label}</small>
         <strong>
           {hud.rank}/{count} · {seconds(Math.max(0, hud.ms))}
         </strong>
-        {hud.next === 7 ? 'Finiş' : 'Kapı ' + hud.next + '/6'} · {hud.distance}{' '}
-        m
+        {hud.next === gates.length - 1
+          ? 'Finiş'
+          : 'Kapı ' + (hud.next + 1) + '/' + gates.length}{' '}
+        · {hud.distance} m
       </div>
       <div
         className="arrow"
@@ -206,7 +204,8 @@ export function Race({
           <h1>{hud.ms < 0 ? Math.ceil(-hud.ms / 1000) : 'GO!'}</h1>
           {layout.placements.map((t) => (
             <b key={t.slotId}>
-              {t.kind} · {t.slotId}{' '}
+              {traps[t.trapType].name} ·{' '}
+              {slots.find((s) => s.slotId === t.slotId)?.label}{' '}
             </b>
           ))}
         </div>

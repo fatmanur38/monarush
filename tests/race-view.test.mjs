@@ -1,3 +1,4 @@
+import track from '../server/track.json' with { type: 'json' };
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoadNetwork } from '../src/lib/roads.ts';
@@ -13,7 +14,7 @@ import {
 test('Sivas centreline, gates, boxes and slots stay inside road boundaries', () => {
   const roads = new RoadNetwork(district);
   for (const p of [
-    ...Array.from({ length: 651 }, (_, i) => point(i)),
+    ...Array.from({ length: track.gates.at(-1) + 1 }, (_, i) => point(i)),
     ...gates,
     ...slots,
     ...boxes,
@@ -29,17 +30,33 @@ test('gate requires a forward crossing inside its posts', () => {
   assert.ok(crosses(a, b));
   assert.ok(!crosses(b, a));
   assert.ok(!crosses(a, a));
-  assert.ok(!crosses({ ...a, side: 7 }, b));
+  assert.ok(!crosses({ ...a, side: 7 }, b, 3.7));
+  assert.ok(crosses({ ...a, side: 7 }, b));
+  assert.ok(!crosses({ ...a, side: 9 }, b));
 });
 
 import { drive, stopped, slideAlongEdge } from '../src/lib/drivePhysics.ts';
 import { relative } from '../src/race/track.ts';
-test('a real throttle run clears the six gates and finish in order', () => {
+test('a real throttle run clears the four checkpoints and finish in order', () => {
   const roads = new RoadNetwork(district);
   const s = { ...stopped(), ...pose(gates[0]) };
   let next = 1;
+  const picked = [],
+    passed = [];
+  const kit = equipment(
+    {
+      id: 'solo',
+      listen: () => () => {},
+      send: (e) => {
+        if (e.effect === 'taken') picked.push(e.boxId);
+      },
+    },
+    { placements: [], balances: { solo: 100 } },
+    s,
+  );
   const dt = 1 / 120;
   for (let tick = 0; tick < 3600 && next < gates.length; tick++) {
+    const prev = { ...s };
     const before = relative(s, gates[next]);
     roads.maybeRefresh(null, s.lng, s.lat);
     drive(s, { throttle: true, brake: false, steer: 0, handbrake: false }, dt);
@@ -53,22 +70,27 @@ test('a real throttle run clears the six gates and finish in order', () => {
       s.lat = edge.lat;
       slideAlongEdge(s, edge.nx, edge.ny, dt);
     }
-    if (crosses(before, relative(s, gates[next]))) next++;
+    const now = Date.now();
+    kit.move(prev, now);
+    if (kit.read(now).item) kit.key('KeyF');
+    if (crosses(before, relative(s, gates[next]))) passed.push(++next);
   }
   assert.equal(next, gates.length);
+  assert.deepEqual(passed, [2, 3, 4, 5, 6]);
+  assert.deepEqual(picked, [0, 1, 2]);
 });
 
 import { equipment } from '../src/race/effects/items.ts';
 import { mockLayout } from '../src/race/local.ts';
 test('fallback avoids a duplicate slot and charges accepted choices', () => {
-  const plan = { main: '2.1', backup: '4.2', kind: 'Buz' };
+  const plan = { primarySlot: 4, fallbackSlot: 11, trapType: 2 };
   const { placements, balances } = mockLayout([
     ['a', plan],
     ['b', plan],
   ]);
   assert.deepEqual(
     placements.map((t) => t.slotId),
-    ['2.1', '4.2'],
+    [4, 11],
   );
   assert.deepEqual(balances, { a: 85, b: 85 });
 });
@@ -78,8 +100,8 @@ test('shield absorbs one mine, own mine slows, nitro cannot overdraft', () => {
   const layout = {
     balances: { a: 15 },
     placements: [
-      { kind: 'Mayın', slotId: '1.1' },
-      { kind: 'Mayın', slotId: '2.1' },
+      { trapType: 1, slotId: 4 },
+      { trapType: 1, slotId: 7 },
     ],
   };
   const kit = equipment(link, layout, s);
@@ -88,13 +110,13 @@ test('shield absorbs one mine, own mine slows, nitro cannot overdraft', () => {
     Object.assign(s, pose(point(d + 1)));
     kit.move(pose(point(d - 1)), now);
   }
-  pass(55);
+  pass(track.boxes[0]);
   assert.equal(kit.read(now).item, 'Kalkan');
   kit.key('KeyF');
-  pass(95);
+  pass(track.gates[1]);
   assert.equal(kit.read(now).shield, false);
   assert.equal(s.speed, 30);
-  pass(190);
+  pass(track.gates[2]);
   assert.ok(s.speed < 15);
   kit.key('ShiftLeft');
   kit.key('ShiftRight');
@@ -104,7 +126,7 @@ test('shield absorbs one mine, own mine slows, nitro cannot overdraft', () => {
 test('only one driver receives the shared crate', () => {
   const players = {};
   function driver(id, peer) {
-    const state = { ...stopped(), ...pose(point(56)) };
+    const state = { ...stopped(), ...pose(point(track.boxes[0] + 1)) };
     const kit = equipment(
       {
         id,
@@ -121,7 +143,52 @@ test('only one driver receives the shared crate', () => {
   }
   const a = driver('a', 'b'),
     b = driver('b', 'a');
-  for (const k of [b, a]) k.move(pose(point(54)), Date.now());
+  for (const k of [b, a]) k.move(pose(point(track.boxes[0] - 1)), Date.now());
   assert.equal(a.read(Date.now()).item, '');
   assert.equal(b.read(Date.now()).item, 'Kalkan');
+});
+
+test('server projection recovers signed offsets, gate and box distances', () => {
+  const [dx, dy] = track.direction;
+  function check(p, d, offset = 0) {
+    const { lng, lat, heading } = pose(p);
+    const x =
+      (lng - track.origin[0]) *
+        111320 *
+        Math.cos((track.origin[1] * Math.PI) / 180) -
+      track.startMeters[0];
+    const y = (lat - track.origin[1]) * 111320 - track.startMeters[1];
+    assert.ok(Math.abs(x * dx + y * dy - d) < 1e-7);
+    assert.ok(Math.abs(y * dx - x * dy - offset) < 1e-7);
+    assert.equal(heading, Math.atan2(dx, dy));
+  }
+  gates.forEach((p, i) => check(p, track.gates[i]));
+  boxes.forEach((p, i) => check(p, track.boxes[i]));
+  assert.deepEqual(
+    slots.map((p) => p.slotId),
+    Array.from({ length: 12 }, (_, i) => i + 3),
+  );
+  for (const p of slots) {
+    assert.equal(p.slotId, 3 * (p.gateId - 1) + p.area);
+    check(p, track.gates[p.gateId - 1], track.offsets[p.area]);
+    assert.equal(p.label, p.gateId + ' · ' + ['Sağ', 'Orta', 'Sol'][p.area]);
+  }
+});
+test('gate and pickup bounds match server metres', () => {
+  for (const side of [5, -5])
+    assert.ok(crosses({ along: -1, side }, { along: 1, side }));
+  assert.ok(!crosses({ along: -1, side: 5.01 }, { along: 1, side: 5.01 }));
+  for (const offset of [-6.1, -5.9, 5.9, 6.1]) {
+    const s = { ...stopped(), ...pose(point(track.boxes[1], offset)) };
+    const kit = equipment(
+      { id: 'a', listen: () => () => {}, send: () => {} },
+      { placements: [], balances: { a: 100 } },
+      s,
+    );
+    kit.move(s, Date.now());
+    assert.equal(
+      kit.read(Date.now()).item,
+      Math.abs(offset) < 6 ? 'Bomba' : '',
+    );
+  }
 });

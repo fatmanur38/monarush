@@ -1,6 +1,7 @@
 import { Race, type Scene } from './Race';
 import { Planner } from './Planner';
-import { localAdapter, type Layout } from '../local';
+import { localAdapter } from '../local';
+import type { Adapter, Connect, Layout } from '../adapter';
 import { useEffect } from 'react';
 import { useState, useSyncExternalStore } from 'react';
 import type { RoomClient } from '../../lib/multiplayer';
@@ -8,6 +9,7 @@ import './race.css';
 
 export function Menu({
   scene,
+  connect = localAdapter,
   room,
   free,
   sound,
@@ -15,6 +17,7 @@ export function Menu({
   ready,
 }: {
   scene?: Scene;
+  connect?: Connect;
   room: RoomClient;
   free: () => void;
   sound: boolean;
@@ -28,7 +31,7 @@ export function Menu({
   const [settings, setSettings] = useState(false);
   const online = state.status === 'online';
   const disabled = !ready || !name.trim() || state.status === 'connecting';
-  const [link, setLink] = useState<ReturnType<typeof localAdapter>>();
+  const [link, setLink] = useState<Adapter>();
   const [layout, start] = useState<Layout>();
   useEffect(() => () => link?.close(), [link]);
   useEffect(() => {
@@ -62,7 +65,7 @@ export function Menu({
             scene={scene}
             link={link}
             retry={() => {
-              setLink(localAdapter(state.room, link.id, link.peer));
+              setLink(connect(state.room, link.id, link.peer));
               start(undefined);
             }}
           />
@@ -165,7 +168,7 @@ export function Menu({
             disabled={!scene || !ready || (online && !state.peers.length)}
             onClick={() =>
               setLink(
-                localAdapter(
+                connect(
                   state.room,
                   state.id || 'solo',
                   state.peers[0]?.id || '',
@@ -173,9 +176,7 @@ export function Menu({
               )
             }
           >
-            {online
-              ? 'Yarışa hazırlan · Aynı profilde iki sekme'
-              : 'Tek kişilik yarış'}
+            {online ? 'Yarışa hazırlan' : 'Tek kişilik yarış'}
           </button>
           <button onClick={free}>Serbest sürüş →</button>
           <div className="pair">
