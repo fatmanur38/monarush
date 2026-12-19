@@ -36,7 +36,8 @@ export async function connectWallet(provider, address, lobby, id) {
   const write = async (name, args) => {
     const [selected] = await provider.request({ method: 'eth_accounts' });
     if (getAddress(selected) !== actor) throw Error('Cüzdan hesabı değişti.');
-    return (await api.write(wallet, name, args)).hash;
+    // Persist the hash before any receipt RPC can time out.
+    return api.submit(wallet, name, args);
   };
   async function read(l) {
     if (
@@ -64,6 +65,8 @@ export async function connectWallet(provider, address, lobby, id) {
     create: (l) => write('createRound', [l.players.map((s) => s.wallet)]),
     async status(l) {
       const r = await read(l);
+      if (r.revealedChoices[r.participants.indexOf(actor)].trapType)
+        secret = undefined;
       return l.players.map((p, i) => ({
         ...p,
         committed: r.commitments[i] !== zeroHash,
@@ -90,9 +93,7 @@ export async function connectWallet(provider, address, lobby, id) {
           r.commitments[r.participants.indexOf(actor)] !== secret.digest
         )
           throw Error('Commit doğrulanamadı.');
-        const hash = await write('reveal', [round, plan, secret.salt]);
-        secret = undefined;
-        return hash;
+        return write('reveal', [round, plan, secret.salt]);
       }
       if (l.phase === 'resolving' && r.status === 1)
         return write('resolve', [round]);

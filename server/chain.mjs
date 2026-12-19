@@ -17,6 +17,8 @@ export async function verifyRound(api, txHash, players, expectedId) {
   if (!creating && roundId !== BigInt(expectedId))
     throw Error('Different round')
   const round = await api.read(roundId)
+  // A lagging RPC replica can return an empty round after a valid receipt.
+  if (!round.status) throw Error('Round not visible yet')
   if (
     round.trackHash !== trackHash ||
     round.rulesVersion !== 1 ||
@@ -24,6 +26,6 @@ export async function verifyRound(api, txHash, players, expectedId) {
     !players.every((p, i) => p.wallet === round.participants[i]) ||
     roundId > BigInt(Number.MAX_SAFE_INTEGER)
   )
-    throw Error('Wrong race')
+    throw Object.assign(Error('Wrong race'), { code: 'INVALID_PROOF' })
   return { ...round, id: Number(roundId) }
 }

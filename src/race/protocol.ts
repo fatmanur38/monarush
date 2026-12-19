@@ -44,7 +44,12 @@ export type Packet = Envelope &
     | Lobby
     | Grid
     | { type: 'race:start'; startsAtMs: number; serverNowMs: number }
-    | { type: 'race:verificationFailed'; playerId: string }
+    | {
+        type: 'race:verificationFailed';
+        playerId: string;
+        txHash?: string;
+        reason?: 'expired' | 'invalid' | 'retry' | 'roster';
+      }
     | {
         type: 'race:progress';
         nextGate: number;

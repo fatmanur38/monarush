@@ -8,6 +8,10 @@ import { networkSession } from './networkSession.ts';
 type Wallet = Awaited<
   ReturnType<typeof import('../../contracts/browser.mjs').connectWallet>
 >;
+const proofKey = (l: Lobby) =>
+  l.phase === 'lobby'
+    ? JSON.stringify(l.players.map((p) => p.wallet))
+    : l.phase;
 type Snapshot = {
   busy?: boolean;
   flags?: Lobby['players'];
@@ -132,6 +136,9 @@ export class Network implements Adapter {
     }
     return () => {};
   };
+  get submitted() {
+    return this.lobby ? this.proofs.get(proofKey(this.lobby)) : undefined;
+  }
   async poll() {
     const l = this.lobby;
     if (
@@ -189,10 +196,7 @@ export class Network implements Adapter {
       }
       if (!this.wallet || !this.plan) throw Error('Cüzdan ve seçim gerekli.');
       const phase = l.phase;
-      const key =
-        phase === 'lobby'
-          ? JSON.stringify(l.players.map((p) => p.wallet))
-          : phase;
+      const key = proofKey(l);
       const hash =
         this.proofs.get(key) ??
         (await (phase === 'lobby'
@@ -280,9 +284,19 @@ export class Network implements Adapter {
         layout: { ...this.grid, startsAtMs: p.startsAtMs + this.offset },
       });
     } else if (p.type === 'race:verificationFailed' && p.playerId === this.id) {
-      this.patch({
-        error: 'Doğrulama başarısız. Makbuz kesinleşince tekrar dene.',
-      });
+      if (p.txHash && p.txHash !== this.submitted) return;
+      const terminal = p.reason === 'expired' || p.reason === 'invalid';
+      if (p.txHash && terminal && l?.phase === 'lobby')
+        this.proofs.delete(proofKey(l));
+      const errors = {
+        expired:
+          'Commit süresi doldu. Yeni tur için createRound işlemini tekrar onayla.',
+        invalid:
+          'İşlem veya tur bilgileri geçersiz. Kontratı ve oyuncuları kontrol et.',
+        roster: 'Oyuncu listesi değişti. Herkes hazır olduğunda tekrar dene.',
+        retry: 'Makbuz henüz doğrulanamadı. Aynı işlemi tekrar doğrula.',
+      };
+      this.patch({ error: errors[p.reason ?? 'retry'] });
     } else if (p.type === 'race:finish') {
       this.patch({ results: p.standings, reason: p.reason });
     } else this.play?.(p);

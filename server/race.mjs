@@ -136,7 +136,12 @@ export class Race {
   async chainAction(p, m, host) {
     const seats = this.seats
     const current = () => this.seats === seats && seats.get(p.id) === p
-    if (p.busy) return
+    const fail = (reason) => {
+      if (current()) this.emit('verificationFailed', {
+        playerId: p.id, reason, txHash: hex(m.txHash) ? m.txHash : undefined,
+      })
+    }
+    if (p.busy) return fail('retry')
     p.busy = true
     try {
       const api = await this.loadChain()
@@ -158,7 +163,8 @@ export class Race {
         return
       }
       const creating = m.type === 'race:lock'
-      if (!hex(m.txHash) || this.pending) return
+      if (!hex(m.txHash)) return fail('invalid')
+      if (this.pending) return fail('retry')
       const players = [...seats.values()]
       if (creating) {
         if (
@@ -167,7 +173,7 @@ export class Race {
           players.length < 2 ||
           !players.every((s) => s.ready && s.wallet)
         )
-          return
+          return fail('roster')
       } else if (
         m.type !== 'race:resolved' ||
         this.phase !== 'resolving' ||
@@ -180,13 +186,13 @@ export class Race {
         return
       if (creating) {
         if (
-          r.status !== 1 ||
           players.length !== seats.size ||
           !players.every((s) => s.ready && seats.get(s.id) === s)
         )
-          return
+          return fail('roster')
+        if (r.status !== 1) return fail('invalid')
         const remaining = Number(r.commitDeadline) * 1000 - this.now()
-        if (remaining <= 0) return
+        if (remaining <= 0) return fail('expired')
         this.createdHash = m.txHash
         this.chainRoundId = r.id
         this.revealEnd = Number(r.revealDeadline) * 1000
@@ -219,8 +225,8 @@ export class Race {
           chainRoundId: r.id,
         })
       }
-    } catch {
-      if (current()) this.emit('verificationFailed', { playerId: p.id })
+    } catch (error) {
+      fail(error?.code === 'INVALID_PROOF' ? 'invalid' : 'retry')
     } finally {
       p.busy = false
       if (this.pending === p) this.pending = false

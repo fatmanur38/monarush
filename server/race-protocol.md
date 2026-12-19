@@ -56,3 +56,9 @@ Times are Unix milliseconds on the socket, including deadline (null without time
 Gates 1–6 lie at 0, 50, 100, 150, 200 and 250 m. Box IDs 0–2 index boxes. slotId = 3 × (gateId − 1) + area, area 0–2 indexes offsets. Choose distinct primary and fallback integers 3–14. Start and finish are protected. Trap types 1 mine, 2 ice, 3 barrier cost 10, 15, 20 from 100 only on placement. Own traps apply too.
 
 **nextGate is the 1-based ID of the next required gate.** Initially 1. The first accepted racing pose counts gate 1 exactly once, on either side of the line, and emits 2. Spawn within 8 m of start and at most 5 m laterally. Movement credit starts at 5 m, accrues at 0.15 m/ms and caps at 45 m. Rejected poses consume no credit and never advance progress. Each subsequent forward crossing of the required gate within ±5 m emits 3, 4, 5, 6 and finally 7. **6 means approach the finish. Only 7 means finished.** A teleport to the last checkpoint can exceed movement credit. There is no server-side recovery message in v1.
+
+Testnet verification failures include the submitted txHash when valid and a reason.
+For retry (RPC, finality or busy) and roster changes, keep the proof for its ordered
+wallet list. Resubmit only the proof with a fresh eventId. For expired (verified
+commit deadline passed) or invalid (unusable proof), discard only the matching
+create proof. A new createRound always requires another explicit wallet action.

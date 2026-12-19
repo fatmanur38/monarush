@@ -77,17 +77,17 @@ export function adapter(
       timeout: 15000,
     })
     if (
-      receipt.status !== 'success' ||
-      receipt.to?.toLowerCase() !== address.toLowerCase() ||
-      receipt.transactionHash !== hash
-    )
-      throw Error('Invalid transaction')
-    if (
       !local &&
       (await client.getBlock({ blockTag: 'finalized' })).number <
         receipt.blockNumber
     )
       throw Error('Not finalized yet')
+    if (
+      receipt.status !== 'success' ||
+      receipt.to?.toLowerCase() !== address.toLowerCase() ||
+      receipt.transactionHash !== hash
+    )
+      throw Object.assign(Error('Invalid transaction'), { code: 'INVALID_PROOF' })
     const logs = parseEventLogs({
       abi,
       eventName,
@@ -95,21 +95,24 @@ export function adapter(
         (l) => l.address.toLowerCase() === address.toLowerCase(),
       ),
     })
-    if (logs.length !== 1) throw Error('Unexpected event')
+    if (logs.length !== 1) throw Object.assign(Error('Unexpected event'), { code: 'INVALID_PROOF' })
     return logs[0].args
   }
-  async function write(wallet, functionName, args) {
+  async function submit(wallet, functionName, args) {
     await check()
     if ((await wallet.getChainId()) !== chain.id)
       throw Error('Wrong wallet network')
-    const start = performance.now()
     const { request } = await client.simulateContract({
       ...config,
       functionName,
       args,
       account: wallet.account,
     })
-    const hash = await wallet.writeContract({ ...request, chain })
+    return wallet.writeContract({ ...request, chain })
+  }
+  async function write(wallet, functionName, args) {
+    const start = performance.now()
+    const hash = await submit(wallet, functionName, args)
     const r = await client.waitForTransactionReceipt({
       hash,
       confirmations: 2,
@@ -134,6 +137,7 @@ export function adapter(
     chainId: chain.id,
     check,
     receipt,
+    submit,
     write,
     read,
     async authenticate(message, wallet, signature) {
