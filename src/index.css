@@ -42,3 +42,5 @@ body,
   cursor: pointer;
 }
 .startupCheck a { color: #d9ceff; }
+
+.app { display: contents; }

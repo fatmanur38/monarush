@@ -15,11 +15,15 @@ import StreetView from './StreetView';
 import { loadDistrict } from '../lib/district';
 import { driftAngle } from '../lib/drivePhysics';
 import type { RoomClient } from '../lib/multiplayer';
+import { TouchButton, TouchControls } from './TouchControls';
+import { canFullscreen, toggleFullscreen, touchScreen, useFullscreen } from '../lib/screen';
 import PeerMarkers from './PeerMarkers';
 
 interface Props {
   vehicle:Vehicle;
   garage:()=>void;
+  tools: boolean;
+  setTools: (open: boolean) => void;
   menu: boolean;
   setMenu: (value:boolean)=>void;
   dest: Destination;
@@ -30,11 +34,13 @@ interface Props {
   room: RoomClient;
 }
 
-export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
+export default function City({ tools, setTools, vehicle,garage,menu, setMenu, dest, onBack, onSelect, paused, onMapReady, room }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<BikeController | null>(null);
   const [honking,setHonking]=useState(false);
   const [flashing,setFlashing]=useState(false);
+  const full = useFullscreen();
+  const [bike, setBike] = useState<BikeController>();
   const [scene,setScene] = useState<Scene>();
   const [speed, setSpeed] = useState(0);
   const [roadName, setRoadName] = useState('');
@@ -45,7 +51,7 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
   const [tour, setTour] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
-  const blocked = menu || paused || searchOpen || !!street || tour;
+  const blocked = menu || paused || searchOpen || !!street || tour || tools;
   const blockedRef = useRef(blocked);
   const soundRef = useRef(soundOn);
 
@@ -77,6 +83,8 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
       canvasContextAttributes: { antialias: true },
       bearing: 0,
       attributionControl: { compact: true },
+      // Phones report up to 3 pixels per point, too many to draw at 60 fps.
+      pixelRatio: touchScreen() ? Math.min(devicePixelRatio, 1.5) : undefined,
       // We drive the camera ourselves while driving.
       interactive: false,
     });
@@ -121,6 +129,7 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
       } : undefined);
       controller = controller2;
       controllerRef.current = controller2;
+      setBike(controller2);
 
       controller2.setSoundEnabled(soundRef.current);
       if (import.meta.env.DEV) (window as unknown as { __bike?: unknown }).__bike = controller2;
@@ -149,6 +158,7 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
       if (controller) room.updateLocal({ ...controller.state, speed: 0, wheelAngle: 0, braking: false, horn:false,flash:false,highBeam:false });
       controller?.stop();
       controllerRef.current = null;
+      setBike(undefined);
       map.remove();
     };
   }, [dest, onMapReady, room]);
@@ -159,7 +169,19 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
       {ready && <PeerMarkers map={ready} client={room} />}
 
       {menu ? <Menu garage={garage} carName={vehicles[vehicle].name} scene={scene} room={room} ready={!!ready} free={()=>setMenu(false)} sound={soundOn} toggle={toggleSound}/> : <>
-      {!blocked && <button className="home" onClick={()=>setMenu(true)}>MONARUSH</button>}
+      {(!blocked || tools) && <button className="home" onClick={()=>{setTools(false);setMenu(true);}}>MONARUSH</button>}
+      {bike && ready && !blocked && (
+        <TouchControls bike={bike}>
+          <TouchButton label="Yola dön" onHold={(down) => { if (down) bike.recover(); }}>
+            <path d="M5 12a8 8 0 1 0 3-6M4 3v5h5" />
+          </TouchButton>
+        </TouchControls>
+      )}
+      {!tour && !street && !paused && (
+        <button className="tools-btn back-btn" aria-label={tools ? 'Sürüşe dön' : 'Seçenekler'} aria-expanded={tools} onClick={() => setTools(!tools)}>
+          {tools ? '✕' : '☰'}
+        </button>
+      )}
       {!tour && (
         <div className="top-right">
           <button className="back-btn" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
@@ -181,7 +203,12 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
               {soundOn ? '🔊' : '🔇'}
             </button>
           )}
-          <button className="back-btn" onClick={onBack}>
+          {canFullscreen && (
+            <button className="back-btn" data-fullscreen onClick={toggleFullscreen}>
+              {full ? 'Küçült' : 'Tam ekran'}
+            </button>
+          )}
+          <button className="back-btn" onClick={() => { setTools(false); onBack(); }}>
             ← Küre
           </button>
         </div>
@@ -200,6 +227,7 @@ export default function City({ vehicle,garage,menu, setMenu, dest, onBack, onSel
           <LocationSearch
             onSelect={(place) => {
               setSearchOpen(false);
+              setTools(false);
               setReady(null);
               setNearSquare(false);
               setRoadName('');

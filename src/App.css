@@ -109,8 +109,8 @@ kbd {
   padding: 8px 14px;
 }
 
-.back-btn:hover {
-  background: rgba(255, 90, 54, 0.85);
+@media (hover: hover) {
+  .back-btn:hover { background: rgba(255, 90, 54, 0.85); }
 }
 
 .sound-btn {

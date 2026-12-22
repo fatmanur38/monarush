@@ -32,13 +32,17 @@ export default function App() {
   };
   const [vehicle, setVehicle] = useState(room.getVehicle);
   useEffect(() => room.subscribe(() => setVehicle(room.getVehicle())), [room]);
+  // Phones keep the map and room buttons behind one button while driving.
+  const [tools, setTools] = useState(false);
   const [roomMenu, setRoomMenu] = useState(false);
   useEffect(() => () => room.leave(), [room]);
 
   return (
-    <>
+    <div className={tools ? 'app tools' : 'app'}>
       {dest ? (
         <City
+          tools={tools}
+          setTools={setTools}
           vehicle={vehicle}
           garage={() => setGarage(true)}
           menu={menu}
@@ -78,6 +82,6 @@ export default function App() {
           onClose={() => setGarage(false)}
         />
       )}
-    </>
+    </div>
   );
 }

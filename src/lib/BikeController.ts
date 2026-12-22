@@ -28,6 +28,10 @@ export class BikeController {
   private headlights = new HeadlightFlash();
   private hornInputs = new Set<string>();
   private keys = new Set<string>();
+  // Held apart from the keyboard: a finger resting on the pedal has no key
+  // repeat to press it again when the countdown ends.
+  private touches = new Set<string>();
+  private touchSteer = 0;
   private raf = 0;
   private last = 0;
   private elapsed = 0;
@@ -69,6 +73,22 @@ export class BikeController {
     this.engine.setEnabled(on);
   }
 
+  setTouch(key: ' ' | 's' | 'w', down: boolean) {
+    if (down) this.touches.add(key);
+    else this.touches.delete(key);
+    // Phones allow sound when the finger lifts, not when it lands.
+    this.engine.ensureStarted();
+  }
+
+  setTouchSteer(amount: number) {
+    this.touchSteer = amount;
+  }
+
+  releaseTouch = () => {
+    this.touches.clear();
+    this.touchSteer = 0;
+  };
+
   setHorn(source: string, down: boolean) {
     if (this.paused && down) return;
     if (down) this.hornInputs.add(source);
@@ -100,12 +120,15 @@ export class BikeController {
   }
 
   private onVisibility = () => {
-    if (document.hidden) this.halt();
+    if (!document.hidden) return;
+    this.releaseTouch();
+    this.halt();
   };
 
   start() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.releaseTouch);
     window.addEventListener('blur', this.halt);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.last = performance.now();
@@ -115,6 +138,7 @@ export class BikeController {
   stop() {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.releaseTouch);
     window.removeEventListener('blur', this.halt);
     document.removeEventListener('visibilitychange', this.onVisibility);
     cancelAnimationFrame(this.raf);
@@ -165,6 +189,13 @@ export class BikeController {
     }
   }
 
+  /** Put the car back on the nearest road. */
+  recover() {
+    if (this.paused || !this.snapped) return;
+    this.halt();
+    this.alignToRoad();
+  }
+
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.paused || e.ctrlKey || e.metaKey || e.altKey ||
       e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -183,10 +214,7 @@ export class BikeController {
     e.preventDefault();
     if (k === 'v') return this.camera.reset();
     if (k === 'r') {
-      if (!e.repeat && this.snapped) {
-        this.halt();
-        this.alignToRoad();
-      }
+      if (!e.repeat) this.recover();
       return;
     }
     this.keys.add(k);
@@ -200,7 +228,7 @@ export class BikeController {
   };
 
   private has(...ks: string[]) {
-    return ks.some((k) => this.keys.has(k));
+    return ks.some((k) => this.keys.has(k) || this.touches.has(k));
   }
 
   private loop = (now: number) => {
@@ -224,7 +252,7 @@ export class BikeController {
     const input = {
       throttle: this.has('w', 'arrowup'),
       brake: this.has('s', 'arrowdown'),
-      steer: Number(this.has('d', 'arrowright')) - Number(this.has('a', 'arrowleft')),
+      steer: Number(this.has('d', 'arrowright')) - Number(this.has('a', 'arrowleft')) || this.touchSteer,
       handbrake: this.has(' '),
     };
     const mLng = mPerDegLng(s.lat);

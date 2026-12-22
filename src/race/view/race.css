@@ -137,14 +137,16 @@
   opacity: 0.52;
   cursor: default;
 }
-.rush button:enabled:hover,
-.home:hover {
-  background: #463776;
-  border-color: var(--violet);
-  transform: translateY(-1px);
-}
-.rush button.hot:enabled:hover {
-  background: #7156ed;
+@media (hover: hover) {
+  .rush button:enabled:hover,
+  .home:hover {
+    background: #463776;
+    border-color: var(--violet);
+    transform: translateY(-1px);
+  }
+  .rush button.hot:enabled:hover {
+    background: #7156ed;
+  }
 }
 .rush :focus-visible {
   outline: 3px solid var(--cyan);
@@ -1103,4 +1105,18 @@
 }
 .garage button:hover {
   border-color: var(--violet);
+}
+
+.installTip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rush .installTip button {
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 40px;
 }

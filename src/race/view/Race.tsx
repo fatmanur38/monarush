@@ -3,7 +3,8 @@ import type { Stock } from '../strategy/model';
 import '../strategy/strategy.css';
 import { Icon } from '../ui/Graphics';
 import { countdown, raceNotice } from '../ui/presentation';
-import { useEffect, useState } from 'react';
+import { TouchButton, TouchControls } from '../../components/TouchControls';
+import { useEffect, useRef, useState } from 'react';
 import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
 import { driftAngle, stopped } from '../../lib/drivePhysics';
@@ -50,6 +51,7 @@ export function Race({
     distance: firstDistance,
     other: 0,
   }));
+  const press = useRef<(code: string) => void>(undefined);
   useEffect(() => {
     const { bike, map } = scene,
       s = bike.state;
@@ -74,14 +76,17 @@ export function Race({
     function key(e: KeyboardEvent) {
       if (e.code === 'KeyF') e.stopImmediatePropagation();
       if (!running || e.repeat) return;
-      kit.key(e.code);
-      if (e.code === 'KeyR') {
-        e.stopImmediatePropagation();
-        if (link.network) return;
-        reset();
-        previous = { ...s };
-      }
+      if (e.code === 'KeyR') e.stopImmediatePropagation();
+      act(e.code);
     }
+    function act(code: string) {
+      if (!running) return;
+      kit.key(code);
+      if (code !== 'KeyR' || link.network) return;
+      reset();
+      previous = { ...s };
+    }
+    press.current = act;
     window.addEventListener('keydown', key, true);
     function refresh() {
       const now = Date.now();
@@ -135,6 +140,7 @@ export function Race({
       clearInterval(timer);
       session.close();
       window.removeEventListener('keydown', key, true);
+      press.current = undefined;
       bike.setPaused(true);
       bike.obstacles.setGates([]);
       if (map.getLayer('sivas')) map.removeLayer('sivas');
@@ -176,7 +182,37 @@ export function Race({
           ? 'bomb'
           : 'box';
   const notice = raceNotice(hud.notice);
+  const tap = (down: boolean, code: string) => {
+    if (down) press.current?.(code);
+  };
   return (
+    <>
+    <TouchControls bike={scene.bike}>
+      {!link.network && (
+        <TouchButton label="Son kapıya dön" onHold={(down) => tap(down, 'KeyR')}>
+          <path d="M5 12a8 8 0 1 0 3-6M4 3v5h5" />
+        </TouchButton>
+      )}
+      {stock && (
+        <>
+          <TouchButton kind="item" label="Bomba" disabled={!stock.bombs} onHold={(down) => tap(down, 'Digit1')}>
+            <Icon name="bomb" size={22} />
+            <b>{stock.bombs}</b>
+          </TouchButton>
+          <TouchButton kind="item" label="Kalkan" active={hud.shield} disabled={!stock.shields} onHold={(down) => tap(down, 'Digit2')}>
+            <Icon name="shield" size={22} />
+            <b>{stock.shields}</b>
+          </TouchButton>
+        </>
+      )}
+      <TouchButton kind="item" label={hud.item || 'Kutu'} active={hud.shield && !stock} disabled={!hud.item} onHold={(down) => tap(down, 'KeyF')}>
+        <Icon name={itemIcon} size={22} />
+      </TouchButton>
+      <TouchButton kind="item" label={hud.wait && !hud.boost ? hud.wait + ' sn' : 'Nitro'} active={hud.boost} disabled={!!hud.wait && !hud.boost} onHold={(down) => tap(down, 'ShiftLeft')}>
+        <Icon name="bolt" size={22} />
+        {!!stock?.nitros && <b>{stock.nitros}</b>}
+      </TouchButton>
+    </TouchControls>
     <div className={hud.boost ? 'raceHud nitro' : 'raceHud'}>
       <div className="timing">
         <strong key={hud.rank}>{hud.rank}</strong>
@@ -268,5 +304,6 @@ export function Race({
         </small>
       </div>
     </div>
+    </>
   );
 }
