@@ -59,8 +59,15 @@ export class AvatarLayer implements CustomLayerInterface {
     this.controller = controller;
     this.room = room;
     if (room) {
-      this.remotes = new RemoteCars(room);
-      this.unsubscribe = room.subscribe(() => this.map?.triggerRepaint());
+      this.remotes = new RemoteCars(room, controller.contacts);
+      controller.contacts.send = room.sendBump;
+      const stop = room.subscribe(() => this.map?.triggerRepaint());
+      const stopBumps = room.listenBump((bump) => controller.receiveBump(bump));
+      this.unsubscribe = () => {
+        stop();
+        stopBumps();
+        controller.contacts.send = undefined;
+      };
     }
   }
 

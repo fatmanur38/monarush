@@ -128,3 +128,16 @@ test('Corolla survives room creation, joining and switching back to Rio', async 
   b.selectVehicle('corolla');
   await wait(a,s=>s.peers[0]?.state.vehicle==='corolla');
 });
+
+test('bumps travel between browsers and the round trip is measured',async t=>{
+  const {a,b}=await fixture(t);
+  a.create('A');const {room}=await wait(a,s=>s.status==='online');
+  b.join('B',room);const guest=await wait(b,s=>s.status==='online');
+  await wait(a,s=>s.peers.length===1);
+  const got=new Promise(resolve=>b.listenBump(resolve));
+  const hit={dx:2,dy:-3,v:4,spin:.1};
+  a.sendBump(guest.id,hit);
+  assert.deepEqual(await got,{type:'bump',...hit});
+  await new Promise(r=>setTimeout(r,250));
+  assert.ok(a.latency<80);
+});

@@ -22,6 +22,7 @@ export class EngineSound {
   private nearbyHorn = 0;
   private enabled = true;
   private lastRpm = 0.28;
+  private lastCrash = -1;
 
   /** Build ~0.5 s of looping engine pulses. */
   private buildBuffer(ctx: AudioContext): AudioBuffer {
@@ -124,6 +125,32 @@ export class EngineSound {
     if (!this.ctx || !this.hornGain) return;
     const level = this.enabled ? (this.held ? .165 : .11 * this.nearbyHorn) : 0;
     this.hornGain.gain.setTargetAtTime(level, this.ctx.currentTime, level ? .009 : .023);
+  }
+
+  /** A dull thud with a short metallic crunch, louder for harder hits. */
+  crash(speed: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.enabled || ctx.currentTime - this.lastCrash < 0.12) return;
+    this.lastCrash = ctx.currentTime;
+    const force = Math.min(1, speed / 22);
+    const length = 0.16 + 0.3 * force;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
+    const d = buffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / ctx.sampleRate;
+      d[i] =
+        0.8 * Math.sin(2 * Math.PI * 62 * t) * Math.exp(-17 * t) +
+        (Math.random() * 2 - 1) * Math.exp((-24 + 10 * force) * t) * 0.6;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 500 + 3200 * force;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.12 + 0.4 * force;
+    source.connect(filter).connect(gain).connect(ctx.destination);
+    source.start();
   }
 
   setHorn(held: boolean) {

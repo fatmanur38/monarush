@@ -3,7 +3,8 @@ import type { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { buildCar, disposeCar } from './car';
-import { RemoteMotion } from './remoteMotion';
+import { delay, RemoteMotion } from './remoteMotion';
+import type { CarContacts } from './carContact';
 import type { RoomClient } from './multiplayer';
 
 type RemoteCar = {
@@ -15,10 +16,12 @@ type RemoteCar = {
 export class RemoteCars {
   hornLevel = 0;
   private cars = new Map<string, RemoteCar>();
-  constructor(privateClient: RoomClient) {
-    this.client = privateClient;
-  }
   private client: RoomClient;
+  private contacts: CarContacts;
+  constructor(client: RoomClient, contacts: CarContacts) {
+    this.client = client;
+    this.contacts = contacts;
+  }
   update(
     scene: THREE.Scene,
     origin: MercatorCoordinate,
@@ -34,6 +37,7 @@ export class RemoteCars {
         scene.remove(item.car);
         disposeCar(item.car);
         this.cars.delete(id);
+        this.contacts.remove(id);
       }
     }
     for (const peer of peers) {
@@ -61,7 +65,13 @@ export class RemoteCars {
         this.cars.set(peer.id, item);
         scene.add(car);
       }
-      const s = item.motion.read(peer.state, now);
+      const past = item.motion.read(peer.state, now);
+      // Packets show where the car was. Draw and hit it where it is by now.
+      const lag = Math.min(0.35, (delay + this.client.latency) / 1000);
+      const solid = item.motion.silence(now) < 1500 && !this.client.finished.has(peer.id);
+      const s = { ...past };
+      const { lng, lat, heading } = this.contacts.place(peer.id, past, item.motion.travel(now), lag, solid, now);
+      Object.assign(s, { lng, lat, heading });
       const coordinate = MercatorCoordinate.fromLngLat([s.lng, s.lat], 0);
       const x = (coordinate.x - origin.x) / scale,
         y = -(coordinate.y - origin.y) / scale;
@@ -84,7 +94,10 @@ export class RemoteCars {
     return this.cars.size > 0;
   }
   dispose() {
-    for (const item of this.cars.values()) disposeCar(item.car);
+    for (const [id, item] of this.cars) {
+      disposeCar(item.car);
+      this.contacts.remove(id);
+    }
     this.cars.clear();
   }
 }

@@ -311,3 +311,15 @@ test('frontend examples match the wire budget, shared track and local commitment
   assert.ok(r.pose('A', messages.state.state))
   assert.equal(events.at(-1).nextGate, messages.progress.nextGate)
 })
+
+test('cars can touch only while both are racing', () => {
+  const race = new Race(new Map([['a', {}], ['b', {}]]), () => {})
+  race.join('a')
+  race.join('b')
+  assert.equal(race.canTouch('a', 'b'), false)
+  race.phase = 'racing'
+  assert.equal(race.canTouch('a', 'b'), true)
+  assert.equal(race.canTouch('a', 'x'), false)
+  race.seats.get('b').done = true
+  assert.equal(race.canTouch('a', 'b'), false)
+})

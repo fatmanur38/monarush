@@ -13,7 +13,9 @@ The example files show legacy packets. See [V2 economy](../docs/MKR-CONTRACTS.md
 
 Join within 5 s. Names are trimmed to 24 characters. At most four seats before lock. A rejected join sends `{"type":"error","message":"…"}` and closes. Creating without race=true uses the two-seat free drive path. Legacy race creation defaults to local when mode is absent. Joining without mode inherits the room mode. Always compare race:lobby.mode to the requested mode. Never reconnect in local mode after a testnet failure.
 
-The ordinary join, welcome and state messages have no race envelope. Every race:* packet has version 1, a numeric socket roundId from the latest race:lobby (initially 0) and a unique eventId string of 1–64 characters. Use a new UUID per request. Wrong rounds and duplicates are ignored. Budget 1024 event IDs per seat per round, 2048 bytes per packet and 30 messages/s including poses. The server derives the actor from the socket.
+`ping {t}` returns `pong {t}` to the sender. `bump {to,dx,dy,v,spin}` tells one other player that the sender's car hit theirs: dx/dy is the velocity change in m/s (east, north), v the resulting speed along it, spin in rad/s clockwise. The server forwards `bump` without `to` only to the target, within 60 m, at most every 80 ms and, in a race room, only while both are racing.
+
+The ordinary join, welcome, state, ping and bump messages have no race envelope. Every race:* packet has version 1, a numeric socket roundId from the latest race:lobby (initially 0) and a unique eventId string of 1–64 characters. Use a new UUID per request. Wrong rounds and duplicates are ignored. Budget 1024 event IDs per seat per round, 2048 bytes per packet and 45 messages/s including poses. The server derives the actor from the socket.
 
 ## Lobby and private choices
 

@@ -77,6 +77,14 @@ export class Race {
     this.deadline = ms ? this.now() + ms : null
     this.sync()
   }
+  /** Cars collide only while both are still racing. */
+  canTouch(a, b) {
+    if (this.phase !== 'racing') return false
+    return [a, b].every((id) => {
+      const p = this.seats.get(id)
+      return p && !p.dnf && !p.done
+    })
+  }
   active() {
     return [...this.seats.values()].filter((p) => !p.dnf && !p.done)
   }

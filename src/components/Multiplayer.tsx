@@ -2,6 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { RoomClient } from '../lib/multiplayer';
 import type { Destination } from '../cities';
 
+// Cars are solid, so arrive a couple of lengths back instead of on top.
+const behind=({lng,lat,heading}:{lng:number;lat:number;heading:number}):[number,number]=>[
+  lng-9*Math.sin(heading)/(111320*Math.cos(lat*Math.PI/180)),lat-9*Math.cos(heading)/111320];
+
 export default function Multiplayer({client,onSelect,onOpenChange}:{client:RoomClient;onSelect:(d:Destination)=>void;onOpenChange:(open:boolean)=>void}){
   const room=useSyncExternalStore(client.subscribe,client.getSnapshot);
   const [open,setOpen]=useState(()=>new URLSearchParams(location.search).has('room'));
@@ -35,7 +39,7 @@ export default function Multiplayer({client,onSelect,onOpenChange}:{client:RoomC
         {room.room && <div className="room-code">Oda kodu <strong>{room.room}</strong></div>}
         {connected && <>
           <button className="room-primary" onClick={invite}>Davet bağlantısını kopyala</button>
-          <ul className="room-players"><li><i />{name||'Sen'} <small>Sen</small></li>{room.peers.map(p=><li key={p.id}><i />{p.name}<button onClick={()=>{onSelect({name:`${p.name} yakınında`,center:[p.state.lng,p.state.lat]});setOpen(false);}}>Yanına git</button></li>)}</ul>
+          <ul className="room-players"><li><i />{name||'Sen'} <small>Sen</small></li>{room.peers.map(p=><li key={p.id}><i />{p.name}<button onClick={()=>{onSelect({name:`${p.name} yakınında`,center:behind(p.state)});setOpen(false);}}>Yanına git</button></li>)}</ul>
         </>}
         {copy && <p className="room-feedback" role="status">{copy}</p>}
         <button className="room-secondary" onClick={leave}>Odadan ayrıl</button>

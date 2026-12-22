@@ -119,3 +119,24 @@ test('production serves the licensed Corolla GLB and keeps the local Linea sourc
     assert.ok(nodes.some(n=>n.name===key), key);
   assert.equal((await fetch(base+'fiat_linea.glb')).status,404);
 });
+
+test('a bump reaches only the struck player and implausible ones are dropped',async t=>{
+  const {connect}=await fixture(t);
+  const a=await connect();a.send({type:'join',create:true,name:'A',state});const one=await a.next(type('welcome'));
+  const b=await connect();b.send({type:'join',room:one.room,name:'B'});const two=await b.next(type('welcome'));
+  const hit={dx:1,dy:9,v:12,spin:.5};
+  a.send({type:'bump',to:two.id,...hit,dx:5000});
+  a.send({type:'bump',to:two.id,...hit,v:null});
+  a.send({type:'bump',to:'nobody',...hit});
+  a.send({type:'bump',to:one.id,...hit});
+  a.send({type:'bump',to:two.id,...hit,admin:true});
+  assert.deepEqual(await b.next(type('bump')),{type:'bump',...hit});
+  // Far apart, a report cannot be true.
+  a.send({type:'state',state:{...state,lat:state.lat+.01}});
+  await b.next(type('state'));
+  await new Promise(r=>setTimeout(r,100));
+  a.send({type:'bump',to:two.id,...hit});
+  a.send({type:'ping',t:42});
+  assert.deepEqual(await a.next(type('pong')),{type:'pong',t:42});
+  await assert.rejects(b.next(type('bump')),/Timed out/);
+});

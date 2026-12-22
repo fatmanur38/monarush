@@ -1,5 +1,7 @@
 import type {Vehicle} from './car';
 import type { Mode, Packet } from '../race/protocol';
+import type { Bump } from './carContact';
+import { gates } from '../race/track.ts';
 export interface PlayerState {
   lng: number;
   lat: number;
@@ -11,6 +13,7 @@ export interface PlayerState {
   horn?: boolean;
   flash?: boolean;
   highBeam?: boolean;
+  held?: boolean;
 }
 export interface Peer {
   id: string;
@@ -86,6 +89,25 @@ export class RoomClient {
         eventId,
       }),
     );
+  }
+  /** Smoothed round trip in ms, about the age of a peer's packet on arrival. */
+  latency = 80;
+  /** Racers past the finish line. Their parked cars must not block it. */
+  readonly finished = new Set<string>();
+  private bumpListeners = new Set<(bump: Bump) => void>();
+  listenBump = (fn: (bump: Bump) => void) => {
+    this.bumpListeners.add(fn);
+    return () => {
+      this.bumpListeners.delete(fn);
+    };
+  };
+  sendBump = (to: string, bump: Bump) => {
+    if (this.socket?.readyState === WebSocket.OPEN)
+      this.socket.send(JSON.stringify({ type: 'bump', to, ...bump }));
+  };
+  private ping(socket: WebSocket) {
+    if (socket.readyState === WebSocket.OPEN)
+      socket.send(JSON.stringify({ type: 'ping', t: performance.now() }));
   }
   private snapshot = initial();
   private listeners = new Set<() => void>();
@@ -176,6 +198,7 @@ export class RoomClient {
       braking: state.braking,
       vehicle:this.vehicle,
       horn: !!state.horn, flash: !!state.flash, highBeam: !!state.highBeam,
+      ...(state.held ? { held: true } : {}),
     };
   };
   getLocal = () => this.local;
@@ -263,8 +286,17 @@ export class RoomClient {
           typeof data.eventId === 'string' &&
           data.eventId.length > 0 &&
           data.eventId.length <= 64
-        )
+        ) {
+          if (data.type === 'race:start' || data.type === 'race:lobby') this.finished.clear();
+          if (data.type === 'race:progress' && data.nextGate > gates.length)
+            this.finished.add(data.playerId);
           for (const fn of this.raceListeners) fn(data);
+        }
+      } else if (data.type === 'pong') {
+        const trip = performance.now() - data.t;
+        if (trip >= 0) this.latency += (Math.min(400, trip) - this.latency) * 0.4;
+      } else if (data.type === 'bump') {
+        for (const fn of this.bumpListeners) fn(data);
       } else if (data.type === 'welcome') {
         this.clearWait();
         this.attempt = 0;
@@ -279,6 +311,8 @@ export class RoomClient {
           error: '',
         });
         if (this.vehicle === 'linea') this.authorizeCar();
+        this.finished.clear();
+        let beat = 0;
         this.timer = setInterval(() => {
           if (
             this.local &&
@@ -286,6 +320,7 @@ export class RoomClient {
             socket.bufferedAmount < 8192
           )
             socket.send(JSON.stringify({ type: 'state', state: this.local }));
+          if (beat++ % 20 === 0) this.ping(socket);
         }, 100);
       } else if (data.type === 'vehicle:challenge' && this.waitingForVehicle && this.access) {
         this.waitingForVehicle = false;

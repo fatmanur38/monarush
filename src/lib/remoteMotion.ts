@@ -2,11 +2,29 @@ import type { PlayerState } from './multiplayer';
 
 type Sample = { at: number; pose: PlayerState };
 const interval = 100; // RoomClient sends one pose per 100 ms.
-const delay = 120;
+export const delay = 120;
 
 export class RemoteMotion {
   private samples: Sample[] = [];
   private lastArrival = -Infinity;
+
+  /** Milliseconds since the last packet. */
+  silence(now: number) {
+    return now - this.lastArrival;
+  }
+
+  /** Measured velocity (m/s, east and north) and turn rate of the pose read at `now`. */
+  travel(now: number) {
+    const [a, b] = this.samples;
+    if (!b || now - delay - b.at > 240) return { vx: 0, vy: 0, turn: 0 };
+    const seconds = (b.at - a.at) / 1000;
+    const turn = b.pose.heading - a.pose.heading;
+    return {
+      vx: (b.pose.lng - a.pose.lng) * Math.cos(b.pose.lat * Math.PI / 180) * 111320 / seconds,
+      vy: (b.pose.lat - a.pose.lat) * 111320 / seconds,
+      turn: Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds,
+    };
+  }
 
   // Each decoded state has a fresh identity. Keep rendering on the local
   // monotonic clock without changing the poses used by the race server.

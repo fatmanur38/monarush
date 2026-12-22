@@ -7,12 +7,20 @@ import { WebSocketServer, WebSocket } from 'ws';
 // Paid vehicles are checked against the socket session after parsing.
 const sendVehicle = key => key === 'linea' || (key !== 'rio' && freeModel(key));
 
+const metres=(a,b)=>Math.hypot((a.lng-b.lng)*Math.cos(a.lat*Math.PI/180),a.lat-b.lat)*111320;
+/** A player's report that its car struck another one. Only plausible hits pass. */
+export function cleanBump(m) {
+  if (![m.dx,m.dy,m.v,m.spin].every(Number.isFinite)) return null;
+  if (Math.hypot(m.dx,m.dy)>120 || Math.abs(m.v)>170 || Math.abs(m.spin)>4) return null;
+  return {type:'bump',dx:m.dx,dy:m.dy,v:m.v,spin:m.spin};
+}
+
 export function cleanState(s, maxSpeed = 150) {
   if (!s || !['lng','lat','heading','speed','wheelAngle'].every(k => Number.isFinite(s[k]))) return null;
   if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>maxSpeed || Math.abs(s.wheelAngle)>1.6) return null;
   return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking,
     ...(sendVehicle(s.vehicle)?{vehicle:s.vehicle}:{}),
-    ...(s.horn===true?{horn:true}:{}),...(s.flash===true?{flash:true,highBeam:s.highBeam===true}:{})};
+    ...(s.held===true?{held:true}:{}),...(s.horn===true?{horn:true}:{}),...(s.flash===true?{flash:true,highBeam:s.highBeam===true}:{})};
 }
 
 function originList(value = '') {
@@ -58,7 +66,7 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
   };
   server.on('upgrade',upgrade);
   wss.on('connection',ws=>{
-    let player,room,windowStart=Date.now(),messages=0;
+    let player,room,windowStart=Date.now(),messages=0,lastBump=0;
     function clearVehicle(){
       vehicles.clear(ws);
       if(player?.state.vehicle){
@@ -72,7 +80,7 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
     ws.on('error',()=>{});
     ws.on('message',raw=>{
       if(Date.now()-windowStart>=1000){windowStart=Date.now();messages=0;}
-      if(++messages>30){ws.close(1008,'Too many updates');return;}
+      if(++messages>45){ws.close(1008,'Too many updates');return;}
       let message;try{message=JSON.parse(raw.toString());}catch{return reject(ws,'Geçersiz mesaj.');}
       if(!message || typeof message!=='object')return;
       if(message.type==='join' && !player){
@@ -109,7 +117,7 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
         const spawn={...(host?.state??room.spawn),speed:0,wheelAngle:0,braking:false};
         delete spawn.vehicle;
         if(message.state?.vehicle !== "rio" && freeModel(message.state?.vehicle))spawn.vehicle=message.state.vehicle;
-        delete spawn.horn; delete spawn.flash; delete spawn.highBeam;
+        delete spawn.held; delete spawn.horn; delete spawn.flash; delete spawn.highBeam;
         // A short gap along the road keeps the two cars visible on arrival.
         if(host){
           const separated={...spawn,lat:spawn.lat-8*room.players.size*Math.cos(spawn.heading)/111320,lng:spawn.lng-8*room.players.size*Math.sin(spawn.heading)/(111320*Math.cos(spawn.lat*Math.PI/180))};
@@ -132,6 +140,16 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
         clearVehicle();
       }else if(player && typeof message.type==='string' && message.type.startsWith('race:')){
         room.race?.handle(player.id,message);
+      }else if(player && message.type==='ping'){
+        if(Number.isFinite(message.t))send(ws,{type:'pong',t:message.t});
+      }else if(player && message.type==='bump'){
+        const target=room.players.get(message.to),bump=cleanBump(message),now=Date.now();
+        if(!target || target===player || !bump || now-lastBump<80)return;
+        // Poses are up to a few packets old, so allow for fast cars.
+        if(metres(player.state,target.state)>60)return;
+        if(room.race && !room.race.canTouch(player.id,target.id))return;
+        lastBump=now;
+        send(target.ws,bump);
       }else if(message.type==='state' && player){
         const state=cleanState(message.state,room.race?.phase==='racing'?162:150);if(!state)return;
         if(state.vehicle && !vehicles.canUse(ws,state.vehicle))delete state.vehicle;

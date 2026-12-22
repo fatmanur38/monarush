@@ -218,6 +218,9 @@ before deploying this local demo.
   freely. [`Obstacles`](src/lib/obstacles.ts) keeps it out of building
   footprints, parked cars, trees, posts and fences. The street furniture shapes come
   from the drawn geometry itself.
+- **Car contact** — [`CarContacts`](src/lib/carContact.ts) treats players' cars as equal
+  masses with bounce, friction and spin. Remote cars are drawn at their predicted present
+  position, and the first browser to notice a hit reports it to the other player.
 - **Engine sound** — [`engineSound.ts`](src/lib/engineSound.ts) synthesises a
   looped buffer of exhaust firing pulses and revs it by changing playback speed,
   with a manual-gearbox model so the pitch climbs within a gear and dips on each

@@ -3,6 +3,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 import { ChaseCamera } from './chaseCamera';
 import { RoadNetwork } from './roads';
 import { Obstacles } from './obstacles';
+import { CarContacts, type Bump } from './carContact';
 import { HeadlightFlash } from './headlightFlash';
 import { EngineSound } from './engineSound';
 import { drive, driftAngle, topSpeed, hitWall, stopped, type Motion } from './drivePhysics';
@@ -14,6 +15,7 @@ export interface BikeState extends Motion {
   horn: boolean;
   flash: boolean;
   highBeam: boolean;
+  held?: boolean;
 }
 
 const M_PER_DEG_LAT = 111_320;
@@ -35,6 +37,7 @@ export class BikeController {
   private onMove?: (s: BikeState) => void;
   private road: RoadNetwork;
   readonly obstacles: Obstacles;
+  readonly contacts = new CarContacts();
   private engine = new EngineSound();
   private snapped = false;
   private landmark?: [number,number];
@@ -42,6 +45,7 @@ export class BikeController {
 
   setPaused(paused: boolean) {
     this.paused = paused;
+    this.state.held = paused;
     this.camera.setPaused(paused);
     if (paused) this.halt();
   }
@@ -53,7 +57,12 @@ export class BikeController {
     this.map = map;
     this.camera = new ChaseCamera(map);
     this.onMove = onMove;
+    this.contacts.onImpact = (speed) => this.engine.crash(speed);
     this.state = { lng: start[0], lat: start[1], horn: false, flash: false, highBeam: false, ...stopped() };
+  }
+
+  receiveBump(bump: Bump) {
+    if (!this.paused) this.contacts.receive(this.state, bump);
   }
 
   setSoundEnabled(on: boolean) {
@@ -123,6 +132,7 @@ export class BikeController {
     this.engine.setHorn(false);
     this.engine.setNearbyHorn(0);
     this.elapsed = 0;
+    this.contacts.reset();
     Object.assign(this.state, stopped(this.state.heading));
     this.map.triggerRepaint();
     this.engine.update(0, false);
@@ -131,6 +141,7 @@ export class BikeController {
 
   // The grid is already on the road. A fresh road snap would merge lanes.
   acceptGrid() {
+    this.contacts.reset();
     this.snapped = true;
     this.cameraHeading = this.state.heading;
     this.camera.reset();
@@ -219,16 +230,19 @@ export class BikeController {
     const mLng = mPerDegLng(s.lat);
     const { braking, wheelAngle } = s;
     this.elapsed += dt;
+    this.contacts.begin(s, performance.now());
     while (this.elapsed >= STEP) {
       this.elapsed -= STEP;
       drive(s, input, STEP);
-      if (!s.speed) continue;
-      const course = s.heading - s.slip;
-      const north = s.speed * STEP * Math.cos(course) / M_PER_DEG_LAT;
-      const east = s.speed * STEP * Math.sin(course) / mLng;
+      const { x, y } = this.contacts.step(s, STEP);
+      const { lng, lat } = s;
       // Pavements, squares and parks are open. Only solid objects stop the car.
-      const wall = this.obstacles.advance(s, east, north);
-      if (wall) hitWall(s, wall.nx, wall.ny, STEP);
+      const wall = x || y || this.contacts.sliding ? this.obstacles.advance(s, x / mLng, y / M_PER_DEG_LAT) : null;
+      if (wall) {
+        hitWall(s, wall.nx, wall.ny, STEP);
+        this.contacts.hitWall(wall.nx, wall.ny);
+      }
+      this.contacts.moved((s.lng - lng) * mLng, (s.lat - lat) * M_PER_DEG_LAT, STEP);
     }
 
     if (braking !== s.braking || Math.abs(wheelAngle - s.wheelAngle) > 0.0001) this.map.triggerRepaint();
