@@ -72,6 +72,27 @@ export function plateMap(number = "06 DHF 54", dealer = "ASYA OTO") {
   });
 }
 
+/** The twelve stars and three crossed arrows of the Circassian flag, in white
+ * on a clear ground. Coordinates follow the flag's 3932 x 1966 layout. */
+export function circassianMap() {
+  return texture(1024, 576, c => {
+    const star = new Path2D('M0 488l22.96 70.67h74.3L37.15 602.34 60.11 673 0 629.33-60.11 673l22.96-70.66-60.11-43.67h74.3Z');
+    const arrow = new Path2D('M0 781 32 963 11 983v687l22 23v171L0 1831l-33 33V1693l22-23V983l-21-20Z');
+    c.fillStyle = 'white';
+    c.translate(512, 288);
+    c.scale(0.32, 0.32);
+    c.translate(0, -980);
+    for (const [x, y] of [[0, -392], [486, 0], [486, -314], [923, -93], [1271, 255], [1494, 693]])
+      for (const side of x ? [-1, 1] : [1]) {
+        c.save(); c.translate(x * side, y); c.fill(star); c.restore();
+      }
+    for (const turn of [-40, 0, 40]) {
+      c.save(); c.translate(0, 1326); c.rotate(turn * Math.PI / 180); c.translate(0, -1326);
+      c.fill(arrow); c.restore();
+    }
+  });
+}
+
 export function badgeMap() {
   return texture(256, 128, c => {
     c.fillStyle = '#ccd3dc'; c.beginPath(); c.ellipse(128,64,127,63,0,0,Math.PI*2); c.fill();

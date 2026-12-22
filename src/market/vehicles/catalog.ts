@@ -9,6 +9,7 @@ export const models = [
       'https://sketchfab.com/3d-models/fiat-tipo-sedan-c70f3955a9cd442f8c719f8c198ec3df',
     name: 'Fiat Tipo',
     detail: 'Sedan',
+    plate: '33 K 5112',
     length: 4.54,
     yaw: Math.PI,
     color: '#babec7',

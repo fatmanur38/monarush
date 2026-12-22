@@ -1,7 +1,7 @@
 import { installRig } from './rig';
 import { models, type Model } from './catalog';
 import * as THREE from 'three';
-import { contactShadow, plateMap } from '../../lib/carFinish';
+import { circassianMap, contactShadow, plateMap } from '../../lib/carFinish';
 
 const urls = import.meta.glob<string>('./models/*.glb', {
   query: '?url',
@@ -36,6 +36,35 @@ export async function loadModel(model: Model) {
   const shadow = contactShadow();
   shadow.scale.set(model.length / 4.6, model.length / 4.5, 1);
   car.add(pose, shadow);
+  if (model.modelKey === 'tipo') {
+    const face = new THREE.MeshBasicMaterial({
+      map: plateMap(model.plate, 'MONARUSH'),
+    });
+    // The export's own plates are invisible. Sit just in front of them; the
+    // rear one leans with the boot lid.
+    for (const [y, z, lean] of [
+      [2.276, 0.468, 0],
+      [-2.178, 0.866, 0.222],
+    ]) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), face);
+      plate.rotation.set(Math.PI / 2 - lean, y > 0 ? Math.PI : 0, 0);
+      plate.position.set(0, y, z);
+      car.add(plate);
+    }
+    const emblem = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.64, 0.36),
+      new THREE.MeshBasicMaterial({
+        map: circassianMap(),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    emblem.name = 'rear-window-emblem';
+    emblem.position.set(0, -1.496, 1.313);
+    emblem.rotation.x = 0.39; // the slope of the rear window
+    emblem.renderOrder = 1; // after the tinted glass behind it
+    car.add(emblem);
+  }
   if (model.modelKey === 'beetle') {
     const face = new THREE.MeshBasicMaterial({
       map: plateMap(model.plate, 'MONARUSH'),
