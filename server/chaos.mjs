@@ -1,5 +1,6 @@
 import track from './track.json' with { type: 'json' }
 import { createHash } from 'node:crypto'
+import { seats as limits } from './limits.mjs'
 
 export const hash = (value) =>
   '0x' + createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -29,7 +30,7 @@ export function solve(roundId, seats, choices) {
   const n = seats.length
   if (
     n < 2 ||
-    n > 4 ||
+    n > limits.local ||
     new Set(seats).size !== n ||
     !Number.isSafeInteger(roundId) ||
     roundId < 0 ||
@@ -40,9 +41,11 @@ export function solve(roundId, seats, choices) {
   let best = -1,
     winner
   function visit(i, blocked, count, primary, tie, picks) {
+    // More traps never reopen a closed road.
+    if (!reachable(blocked)) return
     if (i === n) {
-      const score = (count * 5 + primary) * 81 + tie
-      if (score > best && reachable(blocked)) {
+      const score = (count * (n + 1) + primary) * 3 ** n + tie
+      if (score > best) {
         best = score
         winner = picks.slice()
       }

@@ -94,6 +94,20 @@ export class AvatarLayer implements CustomLayerInterface {
       antialias: true,
     });
     this.renderer.autoClear = false;
+    // Without this the first sight of a full grid compiles every car at once
+    // and freezes the start.
+    if (this.remotes)
+      this.remotes.onLoad = (car) => {
+        this.renderer.compile(car, this.camera, this.scene);
+        car.traverse((node) => {
+          if (!(node instanceof THREE.Mesh)) return;
+          for (const material of [node.material].flat())
+            for (const value of Object.values(material))
+              if (value instanceof THREE.Texture) this.renderer.initTexture(value);
+        });
+        this.renderer.resetState();
+        map.triggerRepaint();
+      };
   }
 
   private installCar() {
@@ -180,6 +194,7 @@ export class AvatarLayer implements CustomLayerInterface {
       dt,
       this.exhaust,
       now,
+      s.heading,
     );
     this.exhaust.update(mc, scale, now);
     this.controller.nearbyHorn(this.remotes?.hornLevel ?? 0);

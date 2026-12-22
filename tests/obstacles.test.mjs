@@ -13,7 +13,7 @@ import { landmarks } from '../src/lib/landmarks.ts';
 import { parkedCar } from '../src/lib/parked.ts';
 import { StreetMesh } from '../src/lib/streetMesh.ts';
 import { sites } from '../src/lib/billboards/model.ts';
-import { gates, point, pose, lengthMeters } from '../src/race/track.ts';
+import { gates, point, grid, pose, lengthMeters } from '../src/race/track.ts';
 
 const dt = 1 / 120;
 const at = (x, y) => ({ lng: 35.5 + x / MX, lat: 38.725 + y / MY });
@@ -215,8 +215,8 @@ test('street furniture never blocks the asphalt or the race course', () => {
         clear(q.lng, q.lat, q.heading, `course ${u}/${side}`);
       }
   }
-  for (const side of [-1.15, 1.15]) {
-    const q = pose(point(-4.5, side));
+  for (let seat = 0; seat < 10; seat++) {
+    const q = pose(grid(seat));
     clear(q.lng, q.lat, q.heading, 'grid');
   }
 });

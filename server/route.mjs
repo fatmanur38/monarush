@@ -24,3 +24,9 @@ export function frame(s,p) {
   const along = x*east+y*north
   return {along:Math.abs(along)<1e-8 ? 0 : along,side:y*east-x*north}
 }
+/** Starting place of a seat: rows of two behind the line. The road bends
+ * before the start, so the rear rows shift with it. */
+export function grid(seat) {
+  const back = Math.floor(seat / 2) * 4.5
+  return point(-back, (seat % 2 ? 1.15 : -1.15) + Math.max(0, back - 4.5) * 0.13)
+}

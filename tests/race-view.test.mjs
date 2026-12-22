@@ -9,13 +9,14 @@ import {
   slots,
   pose,
   point,
+  grid,
   crosses,
 } from '../src/race/track.ts';
 test('Meydan centreline, gates, boxes and slots stay inside road boundaries', () => {
   const roads = new RoadNetwork(district);
   for (const p of [
     ...Array.from({ length: track.gates.at(-1) + 1 }, (_, i) => point(i)),
-    ...[0, -4.5].flatMap(d => [point(d, -1.15), point(d, 1.15)]),
+    ...Array.from({ length: 10 }, (_, i) => grid(i)),
     ...gates,
     ...slots,
     ...boxes,

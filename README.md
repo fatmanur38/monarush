@@ -6,7 +6,7 @@
 
 We wanted to race our friends through the streets we walk every day. Our first course starts on İstasyon Caddesi, cuts through Cumhuriyet Meydanı and heads toward Forum Kayseri.
 
-It’s a 250-metre sprint for **2–4 players**. You have 200 MKR to spend before the lights go out. Do you buy more nitro or keep a shield for the first bend? You can plant a mine there yourself, but you’ll have to remember where you put it. **Your own traps can hit you.**
+It’s a 250-metre sprint for **2–10 players** (up to 4 on Monad Testnet). You have 200 MKR to spend before the lights go out. Do you buy more nitro or keep a shield for the first bend? You can plant a mine there yourself, but you’ll have to remember where you put it. **Your own traps can hit you.**
 
 ## Race a friend
 

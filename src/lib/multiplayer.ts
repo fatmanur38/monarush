@@ -143,6 +143,7 @@ export class RoomClient {
       });
     }, 75000);
   }
+  private posed?: ReturnType<typeof setTimeout>;
   private name = '';
   private local: PlayerState | null = null;
   private attempt = 0;
@@ -154,6 +155,8 @@ export class RoomClient {
   };
   getSnapshot = () => this.snapshot;
   private change(patch: Partial<RoomSnapshot>) {
+    clearTimeout(this.posed);
+    this.posed = undefined;
     this.snapshot = { ...this.snapshot, ...patch };
     for (const l of this.listeners) l();
   }
@@ -332,11 +335,18 @@ export class RoomClient {
       } else if (data.type === 'vehicle:result' && !data.ok) {
         this.fallbackCar();
       } else if (data.type === 'state') {
-        this.change({
+        // Nine peers send 90 poses a second. Drawing reads them every frame;
+        // the interface only needs to hear about them now and then.
+        this.snapshot = {
+          ...this.snapshot,
           peers: this.snapshot.peers.map((p) =>
             p.id === data.id ? { ...p, state: data.state } : p,
           ),
-        });
+        };
+        this.posed ??= setTimeout(() => {
+          this.posed = undefined;
+          this.change({});
+        }, 50);
       } else if (data.type === 'joined') {
         this.change({
           peers: [

@@ -1,3 +1,4 @@
+import { seats } from '../../../server/limits.mjs';
 import { planFor } from '../strategy/model';
 import { standings } from '../ui/presentation';
 import { Icon } from '../ui/Graphics';
@@ -262,7 +263,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
           </button>
         </div>
         <h3>
-          Yarışçılar <b>{link.count}/4</b>
+          Yarışçılar <b>{link.count}/{seats[link.mode]}</b>
         </h3>
         {players.map((p) => {
           const name = link.names.get(p.id) || 'Yarışçı';

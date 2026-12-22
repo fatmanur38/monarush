@@ -4,7 +4,7 @@ import { randomUUID, randomInt } from 'node:crypto'
 import track from './track.json' with { type: 'json' }
 import { solve, hash, valid, trackHash } from './chaos.mjs'
 
-import { point, frame } from './route.mjs'
+import { point, frame, grid } from './route.mjs'
 const { trackId, gates, boxes, origin } = track
 const hex = (v) => typeof v === 'string' && /^0x[0-9a-f]{64}$/.test(v)
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -115,6 +115,14 @@ export class Race {
       this.finish('cancelled')
   }
   tick() {
+    // Browsers seal their choice on their own. Once every seal is in, nobody
+    // can change anything, so there is nothing left to wait for.
+    if (
+      !this.loadChain &&
+      this.phase === 'commit' &&
+      this.active().every((p) => p.digest)
+    )
+      return this.transition('reveal', 10000)
     if (!this.deadline || this.now() < this.deadline) return
     if (this.loadChain && this.phase === 'commit')
       return this.transition('reveal', Math.max(1, this.revealEnd - this.now()))
@@ -308,7 +316,7 @@ export class Race {
         this.seats.size >= 2 &&
         this.active().every((s) => s.ready)
       )
-        this.transition('commit', 20000)
+        this.transition('commit', 8000)
     } else if (p.dnf || p.done) return
     else if (
       this.phase === 'commit' &&
@@ -458,7 +466,9 @@ export class Race {
       (!Number.isFinite(state.speed) || Math.abs(state.speed) > limit)
     )
       return false
-    const prev = p.pos ?? point(0)
+    // Rear rows start further back, so measure the first pose from the seat.
+    const seat = [...this.seats.keys()].indexOf(id)
+    const prev = p.pos ?? (seat < 4 ? point(0) : grid(seat))
     // Bounded distance credit absorbs packet jitter without a per-packet speed bonus.
     const credit = Math.min(
       45,
@@ -467,7 +477,7 @@ export class Race {
     const moved = distance(prev, pos)
     // The first sample is a spawn, not a segment crossing from a synthetic x=0.
     const spawn = !p.pos
-    if (moved > credit || (spawn && (moved > 8 || Math.abs(frame(pos, point(0)).side) > 5)))
+    if (moved > credit || (spawn && (moved > 8 || Math.abs(frame(pos, prev).side) > 5)))
       return false
     p.credit = credit - moved
     p.at = now

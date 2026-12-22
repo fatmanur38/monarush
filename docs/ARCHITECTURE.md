@@ -5,7 +5,7 @@
 - src/App.tsx ve src/components/City.tsx sahne girişleri. src/lib/BikeController.ts, drivePhysics.ts, chaseCamera.ts ve roads.ts sürüşü yönetir. Yeni bir render döngüsü başlatma. Kayseri sahnesini kaldırma.
 - src/components/Multiplayer.tsx, PeerMarkers.tsx, src/lib/multiplayer.ts ve remoteCars.ts mevcut oyuncu bağlantısı ve çizimi için kullanılır. RoomClient bağlantısını tekrar kullan.
 - server/index.mjs ve server/rooms.mjs aynı sunucuda HTTP ve /multiplayer WebSocket sunar. Vite mevcut dev entegrasyonunu korur. Odalar bellekte ve tek süreçtedir. Çoklu sunucuya geçme.
-- Sunucuda room.players.size >= 2 sınırı var. Dörde çıkarken UI, hata metni, oyuncu sayacı, diğer üç aracın çizimi ve tests/multiplayer*.test.mjs beklentilerini birlikte güncelle. Beşinci kullanıcı reddedilmeli.
+- Oda sınırları server/limits.mjs içindedir: serbest sürüş ve hızlı yarış 10, Monad Testnet 4 (kontrat sınırı). Sunucu ve arayüz aynı dosyayı kullanır.
 
 ## İlk 20 dakikada sabitlenecek arayüz
 

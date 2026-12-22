@@ -3,6 +3,7 @@ import type { Exhaust } from './exhaust';
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { buildCar, disposeCar } from './car';
+import { Ghost, hidesPlayer } from './ghost';
 import { delay, RemoteMotion } from './remoteMotion';
 import type { CarContacts } from './carContact';
 import type { RoomClient } from './multiplayer';
@@ -11,6 +12,7 @@ type RemoteCar = {
   car: ReturnType<typeof buildCar>;
   wheels: THREE.Object3D[];
   motion: RemoteMotion;
+  ghost: Ghost;
   brake?: THREE.MeshStandardMaterial;
 };
 export class RemoteCars {
@@ -18,6 +20,8 @@ export class RemoteCars {
   private cars = new Map<string, RemoteCar>();
   private client: RoomClient;
   private contacts: CarContacts;
+  /** Called when a car's model has arrived, to prepare it before it is seen. */
+  onLoad?: (car: THREE.Object3D) => void;
   constructor(client: RoomClient, contacts: CarContacts) {
     this.client = client;
     this.contacts = contacts;
@@ -29,6 +33,7 @@ export class RemoteCars {
     dt: number,
     exhaust: Exhaust,
     now: number,
+    heading: number,
   ) {
     this.hornLevel = 0;
     const peers = this.client.getSnapshot().peers;
@@ -49,7 +54,7 @@ export class RemoteCars {
         item = undefined;
       }
       if (!item) {
-        const car = buildCar(vehicle);
+        const car: ReturnType<typeof buildCar> = buildCar(vehicle, () => this.onLoad?.(car));
         car.name = `remote-player:${peer.id}`;
         const wheels: THREE.Object3D[] = [];
         let brake: THREE.MeshStandardMaterial | undefined;
@@ -61,7 +66,7 @@ export class RemoteCars {
           if (o.name === 'brake-light' && o instanceof THREE.Mesh)
             brake = o.material;
         });
-        item = { car, wheels, motion: new RemoteMotion(), brake };
+        item = { car, wheels, motion: new RemoteMotion(), ghost: new Ghost(), brake };
         this.cars.set(peer.id, item);
         scene.add(car);
       }
@@ -70,13 +75,14 @@ export class RemoteCars {
       const lag = Math.min(0.35, (delay + this.client.latency) / 1000);
       const solid = item.motion.reliable(now) && !this.client.finished.has(peer.id);
       const s = { ...past };
-      const { lng, lat, heading } = this.contacts.place(peer.id, past, item.motion.travel(now), lag, solid, now);
-      Object.assign(s, { lng, lat, heading });
+      const place = this.contacts.place(peer.id, past, item.motion.travel(now), lag, solid, now);
+      Object.assign(s, { lng: place.lng, lat: place.lat, heading: place.heading });
       const coordinate = MercatorCoordinate.fromLngLat([s.lng, s.lat], 0);
       const x = (coordinate.x - origin.x) / scale,
         y = -(coordinate.y - origin.y) / scale;
       const distance = Math.hypot(x, y);
       item.car.visible = distance < 2000;
+      item.ghost.set(item.car, hidesPlayer(x, y, heading, item.ghost.on));
       if (vehicle === 'linea' && distance < 90)
         exhaust.emit(item.car, coordinate, scale, s.heading, s.speed, now);
       if (peer.state.horn)

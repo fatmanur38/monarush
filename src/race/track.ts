@@ -1,7 +1,7 @@
 import data from '../../server/track.json' with { type: 'json' };
 
-import { point, frame } from '../../server/route.mjs';
-export { point };
+import { point, frame, grid } from '../../server/route.mjs';
+export { point, grid };
 export const { trackId, origin } = data;
 const mx = 111320 * Math.cos((origin[1] * Math.PI) / 180);
 export const lengthMeters = data.gates.at(-1)!;

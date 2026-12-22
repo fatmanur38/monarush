@@ -4,7 +4,7 @@
 
 1. Ana menüde MONARUSH, kullanıcı adı, Oda kur, Kodla katıl ve mevcut Serbest sürüş. Koyu arka plan, mor yüzeyler, turuncu aksiyonlar ve beyaz yüksek kontrastlı yazı. Haritayı kapatma.
 2. Ev sahibi Sivas Bulvarı çevresinde sürülebilir başlangıç, ara noktalar ve bitiş seçer. İlk çalışan sürüm için elle sürülerek doğrulanmış tek kısa parkur kullan. Ardından yalnızca birbirine bağlı doğrulanmış noktaları seçime aç. Harita döşemesi yüklü değilse tekrar dene. Düz çizgiyle binaları kesen sahte rota üretme.
-3. Lobi kodu ve kopyalama, katılanlar, hazır durumu ve pist önizlemesi. İlk hedef iki tarayıcı, toplam 2–4 oyuncu. Hazır olmayan varsa bekle. Ev sahibi başlattığında katılımcılar ve pist kilitlenir.
+3. Lobi kodu ve kopyalama, katılanlar, hazır durumu ve pist önizlemesi. İlk hedef iki tarayıcı, toplam 2–10 oyuncu (Monad Testnet 2–4). Hazır olmayan varsa bekle. Ev sahibi başlattığında katılımcılar ve pist kilitlenir.
 4. Gizli plan ekranında ana ve farklı yedek yuva, tuzak türü, enerji bakiyesi ve sayaç. Diğer oyuncuların yalnızca hazır durumunu göster. Onaydan sonra seçim değişmez. 20 sn seçim ve 10 sn açıklama ilk deneme değerleri. Açıklama otomatik.
 5. Kontrat sonucunda yerleşim ve kalan enerji görünür. Tüm istemciler aynı pist sürümünü doğrulayınca 3-2-1. Yarışta süre, sıradaki kapı, sıra, enerji, eşya, yön oku ve son etki gösterilir. Temiz HUD, kısa animasyon, renk dışında simge ve metin kullan.
 6. Bitiş için sırayla tüm kapılardan geç. İlk geçerli bitiren kazanır. Sıralama, süre, kullanılan ekipman ve Rövanş görünür. Rövanş yeni roundId üretir, önceki turdan eşya veya tuzak taşıma.

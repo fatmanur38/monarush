@@ -2,6 +2,7 @@ import { createVehicleOwnership } from './vehicleOwnership.mjs';
 import { freeModel } from '../src/market/vehicles/catalog.ts';
 import { testnet } from './chain.mjs';
 import { Race } from './race.mjs';
+import { seats } from './limits.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 // Paid vehicles are checked against the socket session after parsing.
@@ -52,9 +53,10 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
   const allowed=originList(process.env.ALLOWED_ORIGINS);
   const rooms=new Map();
   const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
-  const send=(ws,message)=>{if(ws.readyState===WebSocket.OPEN && ws.bufferedAmount<32768)ws.send(JSON.stringify(message));};
+  const send=(ws,message)=>write(ws,JSON.stringify(message));
   const peer=p=>({id:p.id,name:p.name,state:p.state});
-  const broadcast=(room,message,except)=>{for(const p of room.players.values())if(p!==except)send(p.ws,message);};
+  const write=(ws,text)=>{if(ws.readyState===WebSocket.OPEN && ws.bufferedAmount<32768)ws.send(text);};
+  const broadcast=(room,message,except)=>{const text=JSON.stringify(message);for(const p of room.players.values())if(p!==except)write(p.ws,text);};
   function reject(ws,message){send(ws,{type:'error',message});ws.close(1008,'Room request rejected');}
   const upgrade=(req,socket,head)=>{
     if(req.url?.split('?')[0]!=='/multiplayer')return;
@@ -110,7 +112,7 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
           if(message.mode!==undefined && (!room.race || message.mode!==(room.race.loadChain?'testnet':'local')))
             return reject(ws,'Yarış modu eşleşmiyor.');
         }
-        const limit=room.race?4:2;
+        const limit=seats[!room.race?'free':room.race.loadChain?'testnet':'local'];
         if(room.players.size>=limit)return reject(ws,'Bu oda dolu ('+limit+'/'+limit+').');
         if(room.race && room.race.phase!=='lobby')return reject(ws,'Yarış kilitlendi.');
         const host=room.players.values().next().value;

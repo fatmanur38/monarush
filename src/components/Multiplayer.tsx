@@ -1,3 +1,4 @@
+import { seats } from '../../server/limits.mjs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { RoomClient } from '../lib/multiplayer';
 import type { Destination } from '../cities';
@@ -31,11 +32,11 @@ export default function Multiplayer({client,onSelect,onOpenChange}:{client:RoomC
   const connected=room.status==='online';
   const waiting=room.status==='connecting'||room.status==='reconnecting';
   return <div className="multiplayer">
-    <button className="back-btn multiplayer-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>Birlikte sür {connected?`· ${room.peers.length+1}/2`:waiting?'· Bağlanıyor…':''}</button>
+    <button className="back-btn multiplayer-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>Birlikte sür {connected?`· ${room.peers.length+1}/${seats.free}`:waiting?'· Bağlanıyor…':''}</button>
     {open && <section className="room-panel" aria-label="Birlikte sürüş" onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()}>
-      <h3>Birlikte sürüş <span>2 oyuncu</span></h3>
+      <h3>Birlikte sürüş <span>En fazla {seats.free} oyuncu</span></h3>
       {connected||waiting?<>
-        <p role="status">{room.notice || (room.status==='reconnecting'?'Bağlantı kesildi, yeniden bağlanılıyor…':waiting?'Odaya bağlanılıyor…':room.peers.length?'Arkadaşın odada. İyi sürüşler!':'Arkadaşını davet et; aynı noktadan sürmeye başlayın.')}</p>
+        <p role="status">{room.notice || (room.status==='reconnecting'?'Bağlantı kesildi, yeniden bağlanılıyor…':waiting?'Odaya bağlanılıyor…':room.peers.length?'Arkadaşların odada. İyi sürüşler!':'Arkadaşlarını davet et; aynı noktadan sürmeye başlayın.')}</p>
         {room.room && <div className="room-code">Oda kodu <strong>{room.room}</strong></div>}
         {connected && <>
           <button className="room-primary" onClick={invite}>Davet bağlantısını kopyala</button>

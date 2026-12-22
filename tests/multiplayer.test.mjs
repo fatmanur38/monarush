@@ -27,7 +27,7 @@ async function fixture(t,options){
 }
 const type=name=>message=>message.type===name;
 
-test('two players share poses, third is rejected, leaving frees the slot',async t=>{
+test('players share poses, an eleventh is rejected, leaving frees the slot',async t=>{
   const {connect}=await fixture(t);
   const a=await connect();a.send({type:'join',create:true,name:'Fatmanur',state});
   const host=await a.next(type('welcome'));assert.match(host.room,/^[A-F0-9]{8}$/);
@@ -37,11 +37,12 @@ test('two players share poses, third is rejected, leaving frees the slot',async 
   const moved={...state,lng:state.lng+.0001,heading:1.2,speed:35,wheelAngle:.2,braking:true};
   a.send({type:'state',state:moved});const received=await b.next(type('state'));
   assert.equal(received.id,host.id);assert.deepEqual(received.state,moved);
-  const c=await connect();c.send({type:'join',room:host.room,name:'Third'});
+  for(let i=3;i<=10;i++){const p=await connect();p.send({type:'join',room:host.room,name:'P'+i});assert.equal((await p.next(type('welcome'))).players.length,i);}
+  const c=await connect();c.send({type:'join',room:host.room,name:'Eleventh'});
   assert.match((await c.next(type('error'))).message,/dolu/);
   b.ws.close();assert.equal((await a.next(type('left'))).id,guest.id);
   const d=await connect();d.send({type:'join',room:host.room,name:'Rejoined'});
-  const rejoined=await d.next(type('welcome'));assert.equal(rejoined.players.length,2);
+  const rejoined=await d.next(type('welcome'));assert.equal(rejoined.players.length,10);
   assert.ok(Math.abs(rejoined.spawn.lng-moved.lng)<.001);assert.equal(rejoined.spawn.speed,0);
 });
 

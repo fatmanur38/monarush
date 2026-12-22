@@ -8,7 +8,7 @@ import { Race } from '../server/race.mjs'
 import { hash, trackHash } from '../server/chaos.mjs'
 import track from '../server/track.json' with { type: 'json' }
 
-test('race room admits four sockets, rejects fifth and locks seats', async (t) => {
+test('race room admits ten sockets, rejects the next and locks seats', async (t) => {
   const server = createServer(),
     relay = attachRooms(server)
   server.listen(0, '127.0.0.1')
@@ -18,7 +18,7 @@ test('race room admits four sockets, rejects fifth and locks seats', async (t) =
     server.close()
   })
   let room
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 11; i++) {
     const ws = new WebSocket(
       'ws://127.0.0.1:' + server.address().port + '/multiplayer',
     )
@@ -34,7 +34,7 @@ test('race room admits four sockets, rejects fifth and locks seats', async (t) =
       }),
     )
     const m = JSON.parse((await once(ws, 'message'))[0])
-    if (i === 4) assert.match(m.message, /dolu/)
+    if (i === 10) assert.match(m.message, /dolu/)
     else {
       room = m.room
       assert.equal(m.players.length, i + 1)
@@ -322,4 +322,68 @@ test('cars can touch only while both are racing', () => {
   assert.equal(race.canTouch('a', 'x'), false)
   race.seats.get('b').done = true
   assert.equal(race.canTouch('a', 'b'), false)
+})
+
+test('ten racers start from their own grid places and all finish', async () => {
+  const { grid } = await import('../server/route.mjs')
+  const { solve, reachable } = await import('../server/chaos.mjs')
+  let now = 1000, n = 0
+  const ids = Array.from({ length: 10 }, (_, i) => 'P' + i), events = []
+  const r = new Race(new Map(ids.map((id) => [id, {}])), (m) => events.push(m), () => now)
+  const send = (id, type, data = {}) =>
+    r.handle(id, { type: 'race:' + type, version: 1, roundId: 0, eventId: 'e' + n++, ...data })
+  for (const id of ids) r.join(id)
+  for (const id of ids) send(id, 'ready', { ready: true, trackId: track.trackId })
+  send('P0', 'lock')
+  const picks = ids.map((id, i) => ({
+    trapType: 1 + (i % 3), primarySlot: 3 + i, fallbackSlot: 3 + ((i + 5) % 12), salt: '0x' + 'ab'.repeat(32),
+  }))
+  ids.forEach((id, i) => {
+    const { trapType, primarySlot, fallbackSlot, salt } = picks[i]
+    send(id, 'commit', { digest: hash([0, trackHash, id, trapType, primarySlot, fallbackSlot, salt]) })
+  })
+  now += 20001
+  r.tick()
+  ids.forEach((id, i) => send(id, 'reveal', picks[i]))
+  assert.equal(r.phase, 'resolving')
+  const { placements } = r.layout
+  assert.ok(placements.length >= 5 && placements.length <= 8, 'one lane stays open')
+  assert.ok(reachable(placements.reduce((m, t) => m | (1 << t.slotId), 0)))
+  for (const id of ids) send(id, 'ack', { trackHash })
+  now += 3001
+  r.tick()
+  assert.equal(r.phase, 'racing')
+  ids.forEach((id, i) => assert.equal(r.pose(id, world(grid(i))), true, id))
+  // The last row cannot claim the front one.
+  assert.equal(r.pose('P9', world(point(30))), false)
+  for (let d = -15; d <= 255; d += 3) {
+    now += 100
+    for (const id of ids) if (!r.seats.get(id).done) r.pose(id, world(point(d)))
+  }
+  assert.equal(r.phase, 'finished')
+  assert.equal(events.at(-1).standings.filter((s) => !s.dnf).length, 10)
+  const started = performance.now()
+  const same = new Map(ids.map((id) => [id, { trapType: 1, primarySlot: 3, fallbackSlot: 14 }]))
+  assert.equal(solve(7, ids, same).placements.length, 2)
+  solve(3, ids, new Map(ids.map((id, i) => [id, picks[i]])))
+  assert.ok(performance.now() - started < 500)
+})
+
+test('the race moves on as soon as every choice is sealed, or without the silent', () => {
+  for (const silent of [false, true]) {
+    let now = 1000, n = 0
+    const r = new Race(new Map([['A', {}], ['B', {}]]), () => {}, () => now)
+    const send = (id, type, data = {}) =>
+      r.handle(id, { type: 'race:' + type, version: 1, roundId: 0, eventId: 'q' + n++, ...data })
+    for (const id of ['A', 'B']) r.join(id)
+    for (const id of ['A', 'B']) send(id, 'ready', { ready: true, trackId: track.trackId })
+    send('A', 'lock')
+    send('A', 'commit', { digest: '0x' + 'a1'.repeat(32) })
+    r.tick()
+    assert.equal(r.phase, 'commit', 'one seal is still missing')
+    if (silent) now += 8000
+    else send('B', 'commit', { digest: '0x' + 'b2'.repeat(32) })
+    r.tick()
+    assert.equal(r.phase, 'reveal')
+  }
 })
