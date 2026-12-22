@@ -2,9 +2,10 @@ import { inCentre, type District } from './district';
 import type { Map as MlMap } from 'maplibre-gl';
 import { ChaseCamera } from './chaseCamera';
 import { RoadNetwork } from './roads';
+import { Obstacles } from './obstacles';
 import { HeadlightFlash } from './headlightFlash';
 import { EngineSound } from './engineSound';
-import { drive, driftAngle, topSpeed, slideAlongEdge, stopped, type Motion } from './drivePhysics';
+import { drive, driftAngle, topSpeed, hitWall, stopped, type Motion } from './drivePhysics';
 
 export interface BikeState extends Motion {
   lng: number;
@@ -33,6 +34,7 @@ export class BikeController {
   private map: MlMap;
   private onMove?: (s: BikeState) => void;
   private road: RoadNetwork;
+  private obstacles: Obstacles;
   private engine = new EngineSound();
   private snapped = false;
   private landmark?: [number,number];
@@ -47,6 +49,7 @@ export class BikeController {
   constructor(map: MlMap, start: [number, number], onMove?: (s: BikeState) => void, district?: District, landmark?: [number,number]) {
     this.landmark = landmark;
     this.road = new RoadNetwork(district);
+    this.obstacles = new Obstacles(this.road, district);
     this.map = map;
     this.camera = new ChaseCamera(map);
     this.onMove = onMove;
@@ -205,6 +208,7 @@ export class BikeController {
     if (!this.snapped && !(this.road.local && inCentre(s.lng,s.lat)) && !this.map.isSourceLoaded('openmaptiles')) return;
     this.road.maybeRefresh(this.map, s.lng, s.lat);
     if (!this.snapped) this.alignToRoad();
+    this.obstacles.maybeRefresh(this.map, s.lng, s.lat);
 
     const input = {
       throttle: this.has('w', 'arrowup'),
@@ -222,11 +226,12 @@ export class BikeController {
       const course = s.heading - s.slip;
       s.lat += s.speed * STEP * Math.cos(course) / M_PER_DEG_LAT;
       s.lng += s.speed * STEP * Math.sin(course) / mLng;
-      const edge = this.road.edge(s.lng, s.lat);
-      if (edge) {
-        s.lat = edge.lat;
-        s.lng = edge.lng;
-        slideAlongEdge(s, edge.nx, edge.ny, STEP);
+      // Pavements, squares and parks are open. Only buildings stop the car.
+      const wall = this.obstacles.resolve(s.lng, s.lat, s.heading);
+      if (wall) {
+        s.lat = wall.lat;
+        s.lng = wall.lng;
+        hitWall(s, wall.nx, wall.ny, STEP);
       }
     }
 

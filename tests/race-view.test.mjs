@@ -36,10 +36,12 @@ test('gate requires a forward crossing inside its posts', () => {
   assert.ok(!crosses({ ...a, side: 9 }, b));
 });
 
-import { drive, stopped, slideAlongEdge } from '../src/lib/drivePhysics.ts';
+import { drive, stopped } from '../src/lib/drivePhysics.ts';
+import { Obstacles } from '../src/lib/obstacles.ts';
 import { relative } from '../src/race/track.ts';
 test('a real throttle run clears the four checkpoints and finish in order', () => {
   const roads = new RoadNetwork(district);
+  const obstacles = new Obstacles(roads, district);
   const s = { ...stopped(), ...pose(gates[0]) };
   let next = 1;
   const picked = [],
@@ -69,12 +71,8 @@ test('a real throttle run clears the four checkpoints and finish in order', () =
       (s.speed * dt * Math.sin(s.heading - s.slip)) /
       (111320 * Math.cos((s.lat * Math.PI) / 180));
     s.lat += (s.speed * dt * Math.cos(s.heading - s.slip)) / 111320;
-    const edge = roads.edge(s.lng, s.lat);
-    if (edge) {
-      s.lng = edge.lng;
-      s.lat = edge.lat;
-      slideAlongEdge(s, edge.nx, edge.ny, dt);
-    }
+    obstacles.maybeRefresh(null, s.lng, s.lat);
+    assert.equal(obstacles.resolve(s.lng, s.lat, s.heading), null);
     const now = Date.now();
     kit.move(prev, now);
     if (kit.read(now).item) kit.key('KeyF');

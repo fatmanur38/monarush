@@ -96,13 +96,15 @@ export function drive(s: Motion, input: DriveInput, dt: number) {
   if (!s.speed) s.yawRate = s.slip = 0;
 }
 
-/** At a kerb, scrub speed in proportion to the impact and steer along the edge. */
-export function slideAlongEdge(s: Motion, nx: number, ny: number, dt: number) {
+/** Against a building, lose the speed that points into the wall. The normal
+ * points into it. Shallow scrapes also turn the nose along the wall. */
+export function hitWall(s: Motion, nx: number, ny: number, dt: number) {
   const course = s.heading - s.slip;
-  const outward = (Math.sin(course) * nx + Math.cos(course) * ny) * Math.sign(s.speed);
-  if (outward <= 0) return;
-  const side = (Math.cos(course) * nx - Math.sin(course) * ny) * Math.sign(s.speed);
-  const correction = Math.asin(Math.min(1, outward)) * (1 - Math.exp(-7 * dt));
-  s.heading -= (side < 0 ? -1 : 1) * correction;
-  s.speed *= Math.exp(-(0.2 + 5 * outward ** 2) * dt);
+  const direction = Math.sign(s.speed);
+  const into = (Math.sin(course) * nx + Math.cos(course) * ny) * direction;
+  if (into <= 0) return;
+  s.speed *= Math.exp(-(0.4 + 60 * into ** 2) * dt);
+  if (into > 0.6) return;
+  const side = (Math.cos(course) * nx - Math.sin(course) * ny) * direction;
+  s.heading -= Math.sign(side) * Math.asin(into) * (1 - Math.exp(-5 * dt));
 }

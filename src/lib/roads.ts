@@ -28,6 +28,9 @@ const HALF_WIDTH: Record<string, number> = {
   bridge: 8, // road-carrying bridge structures (common over canals/rivers)
 };
 
+/** Tile roads carry no width. Their generous corridors would reach into houses. */
+const CORE = 3;
+
 const M_PER_DEG_LAT = 111_320;
 /** Re-query the vector tiles once the car has moved this far from the last query. */
 const REFRESH_DIST = 25;
@@ -40,6 +43,8 @@ interface Seg {
   bx: number;
   by: number;
   half: number;
+  /** Asphalt that stays open where a street runs through a building. */
+  core: number;
   lane?: number;
   name?: string;
 }
@@ -53,6 +58,22 @@ function ptSegPoint(px: number, py: number, ax: number, ay: number, bx: number, 
   const x = ax + t * dx;
   const y = ay + t * dy;
   return { d: Math.hypot(px - x, py - y), x, y };
+}
+
+function segmentGap(ax: number, ay: number, bx: number, by: number, s: Seg) {
+  const side = (px: number, py: number, qx: number, qy: number, x: number, y: number) =>
+    (qx - px) * (y - py) - (qy - py) * (x - px);
+  if (
+    side(ax, ay, bx, by, s.ax, s.ay) * side(ax, ay, bx, by, s.bx, s.by) < 0 &&
+    side(s.ax, s.ay, s.bx, s.by, ax, ay) * side(s.ax, s.ay, s.bx, s.by, bx, by) < 0
+  )
+    return 0;
+  return Math.min(
+    ptSegPoint(ax, ay, s.ax, s.ay, s.bx, s.by).d,
+    ptSegPoint(bx, by, s.ax, s.ay, s.bx, s.by).d,
+    ptSegPoint(s.ax, s.ay, ax, ay, bx, by).d,
+    ptSegPoint(s.bx, s.by, ax, ay, bx, by).d,
+  );
 }
 
 /**
@@ -81,6 +102,16 @@ export class RoadNetwork {
     return (lat - this.originLat) * this.mLat;
   }
 
+  source(map: MlMap) {
+    if (!this.srcId) {
+      const sources = map.getStyle()?.sources ?? {};
+      this.srcId =
+        Object.keys(sources).find((id) => (sources as Record<string, { type: string }>)[id].type === 'vector') ??
+        null;
+    }
+    return this.srcId;
+  }
+
   /** Re-query roads if the car has wandered far from the last refresh point. */
   maybeRefresh(map: MlMap, lng: number, lat: number) {
     const far = Math.hypot((lng - this.originLng) * this.mLng, (lat - this.originLat) * this.mLat) > REFRESH_DIST;
@@ -103,6 +134,7 @@ export class RoadNetwork {
           by: s.b[1] - y,
           name: s.name,
           half: s.half - 0.6,
+          core: s.half - 0.6,
           lane: s.count % 2 ? 0 : s.half / s.count,
         });
       }
@@ -111,17 +143,12 @@ export class RoadNetwork {
         return;
       }
     }
-    if (!this.srcId) {
-      const sources = map.getStyle()?.sources ?? {};
-      this.srcId =
-        Object.keys(sources).find((id) => (sources as Record<string, { type: string }>)[id].type === 'vector') ??
-        null;
-    }
-    if (!this.srcId) return;
+    const source = this.source(map);
+    if (!source) return;
 
     let feats;
     try {
-      feats = map.querySourceFeatures(this.srcId, { sourceLayer: 'transportation' });
+      feats = map.querySourceFeatures(source, { sourceLayer: 'transportation' });
     } catch {
       return;
     }
@@ -143,7 +170,7 @@ export class RoadNetwork {
             ay = (a[1] - lat) * M_PER_DEG_LAT;
           const bx = (b[0] - lng) * mLng,
             by = (b[1] - lat) * M_PER_DEG_LAT;
-          if (ax !== bx || ay !== by) segs.push({ ax, ay, bx, by, half: half + 1.4 });
+          if (ax !== bx || ay !== by) segs.push({ ax, ay, bx, by, half: half + 1.4, core: CORE });
         }
       }
     }
@@ -167,8 +194,25 @@ export class RoadNetwork {
     });
   }
 
-  /** Clip to the union of road corridors. Return the outward unit normal
-   * for sliding contact, including the rounded ends of cul-de-sacs. */
+  /** Whether the asphalt of a nearby street runs through this footprint (lng/lat rings). */
+  crosses(rings: [number, number][][]) {
+    const local = rings.map((ring) => ring.map(([lng, lat]) => [this.lx(lng), this.ly(lat)]));
+    return this.segs.some((s) => {
+      let inside = false;
+      for (const ring of local) {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [ax, ay] = ring[j],
+            [bx, by] = ring[i];
+          if (ay > s.ay !== by > s.ay && s.ax < ax + ((bx - ax) * (s.ay - ay)) / (by - ay)) inside = !inside;
+          if (segmentGap(ax, ay, bx, by, s) < s.core) return true;
+        }
+      }
+      return inside;
+    });
+  }
+
+  /** Nearest point on the asphalt and the outward unit normal, including the
+   * rounded ends of cul-de-sacs. Null on the road. Leaving it is allowed. */
   edge(lng: number, lat: number) {
     const px = this.lx(lng),
       py = this.ly(lat);
@@ -177,7 +221,7 @@ export class RoadNetwork {
       ny = 0;
     for (const s of this.nearby) {
       const r = ptSegPoint(px, py, s.ax, s.ay, s.bx, s.by);
-      const outside = r.d - s.half;
+      const outside = r.d - s.core;
       if (outside <= 0) return null;
       if (outside < overshoot) {
         overshoot = outside;

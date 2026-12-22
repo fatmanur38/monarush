@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { drive, driftAngle, stopped, slideAlongEdge, MAX_SPEED } from '../src/lib/drivePhysics.ts';
+import { drive, driftAngle, stopped, hitWall, MAX_SPEED } from '../src/lib/drivePhysics.ts';
 import { RoadNetwork } from '../src/lib/roads.ts';
 
 const dt = 1 / 120;
@@ -66,12 +66,24 @@ test('road contact preserves forward motion and respects intersecting road width
   };
   road.maybeRefresh(map, 0, 0);
   const metre = 1 / 111320;
-  assert.equal(road.edge(12 * metre, 9 * metre), null);
-  assert.equal(road.edge(16 * metre, 4 * metre), null);
+  // Vector tiles have no widths, so only the middle 3 m either side is certain.
+  assert.equal(road.edge(2 * metre, 9 * metre), null);
+  assert.equal(road.edge(16 * metre, 2 * metre), null);
   const edge = road.edge(14 * metre, 20 * metre);
-  assert.ok(Math.abs(edge.lng / metre - 13.4) < 1e-6);
-  const s = { ...stopped(0.2), speed: 20 };
-  slideAlongEdge(s, edge.nx, edge.ny, dt);
-  assert.ok(s.heading < 0.2 && s.heading > 0);
-  assert.ok(s.speed > 19 && s.speed < 20);
+  assert.ok(Math.abs(edge.lng / metre - 3) < 1e-6);
+});
+
+test('a wall stops a head-on car, lets a scrape continue and never holds a car leaving it', () => {
+  const press = (heading, speed) => {
+    const s = { ...stopped(heading), speed };
+    for (let i = 0; i < 24; i++) hitWall(s, 0, 1, dt);
+    return s;
+  };
+  assert.ok(press(0, 40).speed < 0.01);
+  assert.equal(press(0, 40).heading, 0);
+  const scrape = press(1.4, 40);
+  assert.ok(scrape.speed > 25 && scrape.speed < 40);
+  assert.ok(scrape.heading > 1.4 && scrape.heading < Math.PI / 2);
+  assert.equal(press(Math.PI, 40).speed, 40);
+  assert.equal(press(0, -5).speed, -5);
 });
