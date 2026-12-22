@@ -1,5 +1,6 @@
-import { gates, relative, crosses, point, trackId, type Pos } from './track.ts';
-import { traps, type Plan, type Layout, type Connect } from './adapter.ts';
+import { clears } from '../../server/route.mjs';
+import { relative, standard, type Pos } from './track.ts';
+import { traps, type Plan, type Kit, type Layout, type Connect } from './adapter.ts';
 import { equipment } from './effects/items.ts';
 export type Packet = {
   type: `race:${string}`;
@@ -27,7 +28,8 @@ export interface LocalBus {
   listen: (fn: (event: Packet) => void) => () => void;
 }
 // Only tabs of the same origin/profile participate. No chain or server authority.
-export const localAdapter: Connect = (room, id, peer) => {
+export const localAdapter: Connect = (room, id, peer, course = standard) => {
+  const { gates, trackId } = course;
   const channel = peer
     ? new BroadcastChannel('monarush-v1-numeric-' + room)
     : null;
@@ -71,9 +73,10 @@ export const localAdapter: Connect = (room, id, peer) => {
     close: () => channel?.close(),
     count: peer ? 2 : 1,
     deadline: Date.now() + 20000,
-    spawn: peer ? point(0, id < peer ? -1.15 : 1.15) : gates[0],
+    course,
+    spawn: peer ? course.at(course.marks[0], id < peer ? -1.15 : 1.15) : gates[0],
     session(layout, state) {
-      const kit = equipment(link, layout, state);
+      const kit: Kit = equipment(link, layout, state, course);
       let next = 1,
         finish = 0,
         other = 0,
@@ -97,9 +100,14 @@ export const localAdapter: Connect = (room, id, peer) => {
           if (finish) return;
           kit.move(prev, now);
           if (
-            crosses(relative(prev, gates[next]), relative(state, gates[next]))
+            clears(
+              relative(prev, gates[next]),
+              relative(state, gates[next]),
+              course,
+            )
           ) {
             lastReport = 0;
+            kit.next = next + 1;
             if (++next === gates.length) {
               finish = now - layout.startsAtMs;
               link.send({ type: 'race:finish', elapsedMs: finish });

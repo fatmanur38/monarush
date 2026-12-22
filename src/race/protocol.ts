@@ -1,4 +1,5 @@
 import type { Layout } from './adapter';
+import type { CustomTrack } from './track';
 export type Mode = 'local' | 'testnet';
 export type Seat = {
   id: string;
@@ -15,6 +16,8 @@ export type Lobby = Envelope & {
   mode: Mode;
   trackId: string;
   trackHash: string;
+  /** Present when the host drew the track. */
+  track?: CustomTrack;
   phase:
     | 'lobby'
     | 'commit'
@@ -55,6 +58,7 @@ export type Packet = Envelope &
     | {
         type: 'race:progress';
         nextGate: number;
+        done?: boolean;
         playerId: string;
         elapsedMs: number;
       }

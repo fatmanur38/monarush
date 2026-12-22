@@ -4,8 +4,8 @@ import { randomUUID, randomInt } from 'node:crypto'
 import track from './track.json' with { type: 'json' }
 import { solve, hash, valid, trackHash } from './chaos.mjs'
 
-import { point, frame, grid } from './route.mjs'
-const { trackId, gates, boxes, origin } = track
+import { clears, frame, layCourse } from './route.mjs'
+const { origin } = track
 const hex = (v) => typeof v === 'string' && /^0x[0-9a-f]{64}$/.test(v)
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 function project({ lng, lat }) {
@@ -16,7 +16,12 @@ function project({ lng, lat }) {
 }
 
 export class Race {
-  constructor(players, send, now = Date.now) {
+  /** `custom` is a cleaned { path, name } drawn by the host. */
+  constructor(players, send, now = Date.now, custom) {
+    this.custom = custom
+    this.course = layCourse(custom?.path)
+    this.trackId = custom ? 'custom' : track.trackId
+    this.trackHash = custom ? hash({ trackId: this.trackId, path: custom.path }) : trackHash
     this.players = players
     this.send = send
     this.now = now
@@ -66,8 +71,9 @@ export class Race {
       createdHash: this.createdHash,
       chainRoundId: this.chainRoundId,
       players,
-      trackId,
-      trackHash,
+      trackId: this.trackId,
+      trackHash: this.trackHash,
+      track: this.custom,
       deadline: this.deadline,
       serverNowMs: this.now(),
     })
@@ -136,7 +142,7 @@ export class Race {
         this.resolve()
         break
       case 'countdown':
-        this.transition('racing', 180000)
+        this.transition('racing', this.course.timeLimit)
         break
       case 'racing':
         this.finish('timeout')
@@ -266,7 +272,7 @@ export class Race {
       if (p.strategy) strategies[p.id] = p.strategy
       mkrBalances[p.id] = p.strategy ? budget - cost(p.strategy) : 0
     }
-    Object.assign(this.layout, { strategies, mkrBalances })
+    Object.assign(this.layout, { trackHash: this.trackHash, strategies, mkrBalances })
     for (const p of this.active()) {
       p.energy = this.layout.balances[p.id]
       const { bombs = 0, nitros = 0, shields = 0 } = p.strategy ?? {}
@@ -304,7 +310,7 @@ export class Race {
     } else if (this.phase === 'lobby') {
       if (
         m.type === 'race:ready' &&
-        m.trackId === trackId &&
+        m.trackId === this.trackId &&
         typeof m.ready === 'boolean'
       ) {
         p.ready = m.ready
@@ -345,14 +351,14 @@ export class Race {
         m.strategy === undefined
           ? [
               this.roundId,
-              trackHash,
+              this.trackHash,
               id,
               trapType,
               primarySlot,
               fallbackSlot,
               salt,
             ]
-          : localPayload(this.roundId, trackHash, id, strategy, salt)
+          : localPayload(this.roundId, this.trackHash, id, strategy, salt)
       if (hash(payload) !== p.digest) return
       p.strategy = strategy
       p.choice = { trapType, primarySlot, fallbackSlot }
@@ -362,7 +368,7 @@ export class Race {
       this.phase === 'resolving' &&
       this.layout &&
       m.type === 'race:ack' &&
-      m.trackHash === trackHash
+      m.trackHash === this.trackHash
     ) {
       p.ack = true
       if (this.active().every((s) => s.ack)) {
@@ -407,9 +413,9 @@ export class Race {
       !p.item &&
       Number.isInteger(i) &&
       i >= 0 &&
-      i < boxes.length &&
+      i < this.course.boxMarks.length &&
       !(this.respawn[i] > now) &&
-      distance(p.pos, point(boxes[i])) <= 6
+      distance(p.pos, this.course.at(this.course.boxMarks[i])) <= 6
     ) {
       this.respawn[i] = now + 8000
       p.item = {
@@ -468,7 +474,8 @@ export class Race {
       return false
     // Rear rows start further back, so measure the first pose from the seat.
     const seat = [...this.seats.keys()].indexOf(id)
-    const prev = p.pos ?? (seat < 4 ? point(0) : grid(seat))
+    const { at, grid, marks, rows, custom } = this.course
+    const prev = p.pos ?? (seat < 4 && !custom ? at(0) : grid(seat))
     // Bounded distance credit absorbs packet jitter without a per-packet speed bonus.
     const credit = Math.min(
       45,
@@ -482,14 +489,14 @@ export class Race {
     p.credit = credit - moved
     p.at = now
     p.pos = pos
-    const gate = point(gates[p.nextGate - 1])
+    const gate = at(marks[p.nextGate - 1])
     const a = frame(prev, gate), b = frame(pos, gate)
-    if (spawn || (a.along < 0 && b.along >= 0)) {
-      const y = spawn ? b.side : a.side - (b.side-a.side)*a.along/(b.along-a.along)
-      if (Math.abs(y) > 5) return true
+    if (spawn || clears(a, b, this.course)) {
+      const crossed = !spawn && a.along < 0
+      const y = crossed ? a.side - (b.side-a.side)*a.along/(b.along-a.along) : b.side
       for (const trap of this.layout.placements) {
         if (
-          Math.floor(trap.slotId / 3) === p.nextGate - 1 &&
+          rows[Math.floor(trap.slotId / 3) - 1] === p.nextGate - 1 &&
           Math.abs(y - track.offsets[trap.slotId % 3]) <= 1.5
         )
           this.effect(
@@ -500,8 +507,9 @@ export class Race {
           )
       }
       const result = { playerId: id, elapsedMs: now - this.startsAtMs }
-      this.emit('progress', { ...result, nextGate: ++p.nextGate })
-      if (p.nextGate > gates.length) {
+      const done = ++p.nextGate > marks.length
+      this.emit('progress', { ...result, nextGate: p.nextGate, done })
+      if (done) {
         p.done = true
         this.results.push(result)
         if (!this.active().length) this.finish('complete')

@@ -6,6 +6,8 @@ import { useSyncExternalStore, useEffect, useState } from 'react';
 import type { Network } from '../network';
 import type { Plan } from '../adapter';
 import { Choices } from './Planner';
+import { TrackShape } from './TrackEditor';
+import { kilometres } from '../savedTrack';
 import { Race, type Scene } from './Race';
 
 function Transactions({ link }: { link: Network }) {
@@ -262,6 +264,15 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
             </span>
           </button>
         </div>
+        {link.course.custom && (
+          <div className="trackPick">
+            <TrackShape path={link.course.path} />
+            <div>
+              <small>Pist · {kilometres(link.course.length)}</small>
+              <b>{link.course.name}</b>
+            </div>
+          </div>
+        )}
         <h3>
           Yarışçılar <b>{link.count}/{seats[link.mode]}</b>
         </h3>
@@ -410,6 +421,7 @@ function LobbyView({ link, room }: { link: Network; room: string }) {
           <>
             <fieldset className="plan" disabled={locked}>
               <Choices
+                course={link.course}
                 name={link.names.get(link.id) || 'Yarışçı'}
                 locked={locked}
                 plan={plan}

@@ -3,6 +3,7 @@ import { freeModel } from '../src/market/vehicles/catalog.ts';
 import { testnet } from './chain.mjs';
 import { Race } from './race.mjs';
 import { seats } from './limits.mjs';
+import { cleanName, cleanPath } from './route.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 // Paid vehicles are checked against the socket session after parsing.
@@ -54,7 +55,7 @@ function trusted(req, allowed) {
 export function attachRooms(server, { vehicles = createVehicleOwnership(), heartbeatMs = 15000, roomTtlMs = 60000 } = {}) {
   const allowed=originList(process.env.ALLOWED_ORIGINS);
   const rooms=new Map();
-  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
+  const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
   const send=(ws,message)=>write(ws,JSON.stringify(message));
   const peer=p=>({id:p.id,name:p.name,state:p.state});
   const write=(ws,text)=>{if(ws.readyState===WebSocket.OPEN && ws.bufferedAmount<32768)ws.send(text);};
@@ -101,9 +102,11 @@ export function attachRooms(server, { vehicles = createVehicleOwnership(), heart
           do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
           const chain=message.mode==='testnet';
           if(chain && (!process.env.MONAD_CONTRACT || message.race!==true))return reject(ws,'Testnet yapılandırılmadı.');
+          const path=message.track && cleanPath(message.track.path);
+          if(message.track && (!path || chain || message.race!==true))return reject(ws,'Pist geçersiz. Yeniden çiz.');
           room={code,players:new Map(),spawn:state,emptySince:0};
           if(message.race===true){
-            room.race=new Race(room.players,m=>broadcast(room,m));
+            room.race=new Race(room.players,m=>broadcast(room,m),undefined,path?{path,name:cleanName(message.track.name)}:undefined);
             if(chain)room.race.loadChain=testnet;
           }
           rooms.set(code,room);

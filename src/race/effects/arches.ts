@@ -9,7 +9,7 @@ import {
   violet,
   type Sparks,
 } from './visuals.ts';
-import { gates, halfWidth } from '../track.ts';
+import { halfWidth, standard } from '../track.ts';
 
 function brand() {
   const canvas = document.createElement('canvas');
@@ -33,7 +33,7 @@ function brand() {
   return logo;
 }
 
-export function arches() {
+export function arches({ gates } = standard) {
   const root = new T.Group();
   const beams = gates.map((p, i) => {
     const start = i === 0,

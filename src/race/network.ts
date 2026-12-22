@@ -11,8 +11,8 @@ import type {
   Economy,
   Stock,
 } from './protocol';
-import { grid, point, pose, trackId } from './track.ts';
-import { strategyOf, seal, trackHash, validGrid } from './round.ts';
+import { customCourse, pose, standard } from './track.ts';
+import { strategyOf, seal, validGrid } from './round.ts';
 import { networkSession } from './networkSession.ts';
 
 type Wallet = Awaited<
@@ -56,6 +56,7 @@ export class Network implements Adapter {
   peer = '';
   hint = '';
   network = true;
+  course = standard;
   constructor(client: RoomClient, mode: Mode, name: string) {
     this.client = client;
     this.mode = mode;
@@ -83,8 +84,8 @@ export class Network implements Adapter {
   }
   get spawn() {
     const seat = this.lobby?.players.findIndex((p) => p.id === this.id) ?? 0;
-    if (this.count < 2 || seat < 0) return point(0);
-    return grid(seat);
+    if (this.count < 2 || seat < 0) return this.course.gates[0];
+    return this.course.grid(seat);
   }
   get host() {
     const peers = this.client.getSnapshot().peers;
@@ -141,7 +142,10 @@ export class Network implements Adapter {
       !this.plan
     ) {
       this.plan = { ...plan };
-      this.send('ready', { ready: true, trackId });
+      this.send('ready', {
+        ready: true,
+        trackId: this.course.trackId,
+      });
     }
     if (
       locked &&
@@ -149,8 +153,16 @@ export class Network implements Adapter {
       !this.sealed &&
       this.mode === 'local'
     ) {
-      this.sealed = seal(this.lobby.roundId, this.id, plan);
-      this.send('ready', { ready: true, trackId });
+      this.sealed = seal(
+        this.lobby.roundId,
+        this.id,
+        plan,
+        this.course.trackHash,
+      );
+      this.send('ready', {
+        ready: true,
+        trackId: this.course.trackId,
+      });
     }
     return () => {};
   };
@@ -201,7 +213,7 @@ export class Network implements Adapter {
         if (current()) {
           this.grid = g;
           this.pending = undefined;
-          this.send('ack', { trackHash });
+          this.send('ack', { trackHash: this.course.trackHash });
         }
         return;
       }
@@ -268,10 +280,14 @@ export class Network implements Adapter {
     const l = this.lobby;
     if (p.type === 'race:lobby') {
       if (l && p.roundId < l.roundId) return;
+      // Contracts hold the standard track only.
+      if (p.trackHash !== this.course.trackHash)
+        this.course =
+          (this.mode === 'local' && customCourse(p.track)) || standard;
       if (
         p.mode !== this.mode ||
-        p.trackId !== trackId ||
-        p.trackHash !== trackHash
+        p.trackId !== this.course.trackId ||
+        p.trackHash !== this.course.trackHash
       ) {
         this.patch({ error: 'Pist veya mod eşleşmiyor.' });
         return;
@@ -300,7 +316,7 @@ export class Network implements Adapter {
         }
       }
     } else if (p.type === 'race:layout') {
-      if (!validGrid(l!, p))
+      if (!validGrid(l!, p, this.course.trackHash))
         return this.patch({ error: 'Yerleşim doğrulanamadı.' });
       if (l!.players.find((s) => s.id === this.id)?.dnf) return;
       if (this.mode === 'testnet') {
@@ -311,7 +327,7 @@ export class Network implements Adapter {
         return;
       }
       this.grid = p;
-      this.send('ack', { trackHash });
+      this.send('ack', { trackHash: this.course.trackHash });
     } else if (
       p.type === 'race:start' &&
       this.grid &&
@@ -370,5 +386,6 @@ export class Network implements Adapter {
           if (this.play === fn) this.play = undefined;
         };
       },
+      this.course,
     );
 }

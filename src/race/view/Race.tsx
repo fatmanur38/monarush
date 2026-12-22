@@ -9,7 +9,7 @@ import type { Map as CityMap } from 'maplibre-gl';
 import type { BikeController } from '../../lib/BikeController';
 import { driftAngle, stopped } from '../../lib/drivePhysics';
 import { traps, type Adapter, type Layout } from '../adapter';
-import { gates, pose, relative, slots } from '../track';
+import { guide, pose } from '../track';
 import { course } from './course';
 
 export interface Scene {
@@ -17,9 +17,6 @@ export interface Scene {
   map: CityMap;
   onMove: (fn: () => void) => () => void;
 }
-const firstDistance = Math.round(
-  Math.hypot(gates[1].x - gates[0].x, gates[1].y - gates[0].y),
-);
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + ' s';
 export function Race({
   scene,
@@ -32,6 +29,7 @@ export function Race({
   layout: Layout;
   retry: () => void;
 }) {
+  const { gates, slots, marks, name } = link.course;
   const [hud, show] = useState(() => ({
     stock: undefined as Stock | undefined,
     item: '',
@@ -48,7 +46,7 @@ export function Race({
     angle: 0,
     rank: 1,
     done: false,
-    distance: firstDistance,
+    distance: Math.round(marks[1] - marks[0]),
     other: 0,
   }));
   const press = useRef<(code: string) => void>(undefined);
@@ -72,7 +70,7 @@ export function Race({
     reset();
     if (link.network) bike.acceptGrid();
     let previous = { ...s };
-    map.addLayer(course(kit));
+    map.addLayer(course(kit, link.course));
     function key(e: KeyboardEvent) {
       if (e.code === 'KeyF') e.stopImmediatePropagation();
       if (!running || e.repeat) return;
@@ -107,12 +105,8 @@ export function Race({
         running = true;
         bike.setPaused(false);
       }
-      const target = relative(s, gates[Math.min(next, gates.length - 1)]);
-      const angle =
-        Math.atan2(target.side, -target.along) +
-        gates[Math.min(next, gates.length - 1)].heading -
-        s.heading;
-      const distance = Math.hypot(target.along, target.side);
+      const ahead = guide(link.course, s, next);
+      const angle = ahead.angle - s.heading;
       if (!finish) map.triggerRepaint();
       show({
         stock: undefined,
@@ -123,7 +117,7 @@ export function Race({
         speed: Math.round(Math.abs(s.speed) * 3.6),
         drift: driftAngle(s),
         angle,
-        distance: Math.round(distance),
+        distance: Math.round(ahead.distance),
         done: !!finish,
         other,
       });
@@ -145,13 +139,13 @@ export function Race({
       bike.obstacles.setGates([]);
       if (map.getLayer('sivas')) map.removeLayer('sivas');
     };
-  }, [scene, layout, link]);
+  }, [scene, layout, link, gates]);
   const count = link.count;
   if (hud.done)
     return (
       <main className="cover">
         <section className="panel">
-          <small>{link.label} · İstasyon → Meydan → Forum yönü</small>
+          <small>{link.label} · {name}</small>
           <h2>
             FİNİŞ · {hud.rank}/{count}
           </h2>

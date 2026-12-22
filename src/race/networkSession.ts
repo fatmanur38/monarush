@@ -3,7 +3,7 @@ import { stockFrom, itemForKey } from './strategy/stock.ts';
 import { modifiers, validStrategy } from './strategy/model.ts';
 import { topSpeed, tuneForRace } from '../lib/drivePhysics.ts';
 import { traps, type Layout, type Session } from './adapter.ts';
-import { boxes, gates, slots, relative } from './track.ts';
+import { relative, standard, type Course } from './track.ts';
 import type { Packet } from './protocol.ts';
 
 type Inventory = Extract<Packet, { type: 'race:inventory' }>;
@@ -15,6 +15,7 @@ export function networkSession(
   offset: number,
   send: (action: string, data: object) => void,
   listen: (fn: (p: Packet) => void) => () => void,
+  { boxes, gates, slots }: Course = standard,
 ): Session {
   const strategy = layout.strategies?.[id];
   const confirmed = validStrategy(strategy) ? strategy : undefined;

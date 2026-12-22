@@ -4,10 +4,13 @@ import { Network } from '../network';
 import { NetworkRoom } from './NetworkRoom';
 import { Race, type Scene } from './Race';
 import { Planner } from './Planner';
+import { TrackEditor, TrackShape } from './TrackEditor';
+import { kilometres, savedTrack, saveTrack } from '../savedTrack';
+import { customCourse, standard } from '../track';
 import { localAdapter } from '../local';
 import type { Adapter, Connect, Layout } from '../adapter';
 import { useEffect } from 'react';
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { RoomClient } from '../../lib/multiplayer';
 import { canFullscreen, needsHomeScreen, toggleFullscreen, useFullscreen } from '../../lib/screen';
 import './race.css';
@@ -43,13 +46,18 @@ export function Menu({
   const [joining, setJoining] = useState(false);
   const [settings, setSettings] = useState(false);
   const [mode, setMode] = useState<'local' | 'testnet'>('local');
+  const [track, setTrack] = useState(savedTrack);
+  const [drawing, setDrawing] = useState(false);
+  const drawn = useMemo(() => customCourse(track), [track]);
+  // The testnet contract knows the standard track only.
+  const course = (mode === 'local' && drawn) || standard;
   const missing = mode === 'testnet' && !import.meta.env.VITE_MONAD_CONTRACT;
   const [network, setNetwork] = useState<Network>();
   useEffect(() => () => network?.close(), [network]);
   function enter(create: boolean) {
     const next = new Network(room, mode, name.trim());
     setNetwork(next);
-    if (create) room.create(name, next.mode);
+    if (create) room.create(name, next.mode, course.custom ? course : undefined);
     else room.join(name, code, next.mode);
   }
   const disabled =
@@ -106,7 +114,7 @@ export function Menu({
             scene={scene}
             link={link}
             retry={() => {
-              setLink(connect(state.room, link.id, link.peer));
+              setLink(connect(state.room, link.id, link.peer, link.course));
               start(undefined);
             }}
           />
@@ -142,7 +150,7 @@ export function Menu({
       <section>
         <header className="brand">
           <small>
-            <span className="stripes" /> Kayseri <em>/</em> İstasyon → Meydan → Forum yönü
+            <span className="stripes" /> Kayseri <em>/</em> {course.name}
           </small>
           <h1>
             <Wordmark />
@@ -217,6 +225,19 @@ export function Menu({
           ) : (
             <>
               <button
+                type="button"
+                className="trackPick"
+                disabled={mode === 'testnet'}
+                onClick={() => setDrawing(true)}
+              >
+                <TrackShape path={course.path} />
+                <div>
+                  <small>Pist · {kilometres(course.length)}</small>
+                  <b>{course.name}</b>
+                </div>
+                <em>{mode === 'testnet' ? 'Sabit' : course.custom ? 'Değiştir' : 'Kendin çiz'}</em>
+              </button>
+              <button
                 type="submit"
                 className="hot createRace"
                 disabled={disabled}
@@ -246,6 +267,7 @@ export function Menu({
                   state.room,
                   state.id || 'solo',
                   state.peers[0]?.id || '',
+                  course,
                 ),
               )
             }
@@ -283,6 +305,17 @@ export function Menu({
           <Icon name="arrow" size={18} />
         </button>
       </section>
+      {drawing && (
+        <TrackEditor
+          initial={track}
+          onClose={() => setDrawing(false)}
+          onUse={(next) => {
+            saveTrack(next);
+            setTrack(next);
+            setDrawing(false);
+          }}
+        />
+      )}
       {ads && <BillboardMarket onClose={() => setAds(false)} />}
       <aside className="utilities">
         {canFullscreen && (

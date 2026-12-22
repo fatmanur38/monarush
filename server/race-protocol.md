@@ -15,7 +15,7 @@ Join within 5 s. Names are trimmed to 24 characters. At most ten seats before lo
 
 `ping {t}` returns `pong {t}` to the sender. `bump {to,dx,dy,v,spin}` tells one other player that the sender's car hit theirs: dx/dy is the velocity change in m/s (east, north), v the resulting speed along it, spin in rad/s clockwise. The server forwards `bump` without `to` only to the target, within 60 m, at most every 80 ms and, in a race room, only while both are racing.
 
-The ordinary join, welcome, state, ping and bump messages have no race envelope. Every race:* packet has version 1, a numeric socket roundId from the latest race:lobby (initially 0) and a unique eventId string of 1–64 characters. Use a new UUID per request. Wrong rounds and duplicates are ignored. Budget 1024 event IDs per seat per round, 2048 bytes per packet and 45 messages/s including poses. The server derives the actor from the socket.
+The ordinary join, welcome, state, ping and bump messages have no race envelope. Every race:* packet has version 1, a numeric socket roundId from the latest race:lobby (initially 0) and a unique eventId string of 1–64 characters. Use a new UUID per request. Wrong rounds and duplicates are ignored. Budget 1024 event IDs per seat per round, 4096 bytes per packet and 45 messages/s including poses. The server derives the actor from the socket.
 
 ## Lobby and private choices
 
@@ -58,6 +58,12 @@ Times are Unix milliseconds on the socket, including deadline (null without time
 Gates 1–6 lie at 0, 50, 100, 150, 200 and 250 m. Box IDs 0–2 index boxes. slotId = 3 × (gateId − 1) + area, area 0–2 indexes offsets. Choose distinct primary and fallback integers 3–14. Start and finish are protected. Trap types 1 mine, 2 ice, 3 barrier cost 10, 15, 20 from 100 only on placement. Own traps apply too.
 
 **nextGate is the 1-based ID of the next required gate.** Initially 1. The first accepted racing pose counts gate 1 exactly once, on either side of the line, and emits 2. Spawn within 8 m of start (seats 5–10: of their own grid place, rows of two 4.5 m apart) and at most 5 m laterally. Movement credit starts at 5 m, accrues at the verified speed limit divided by 1000 per ms and caps at 45 m. The limit in m/s is min(150, 500/3.6 + 3 × engine + (boost active ? 2 × turbo : 0)). Rejected poses consume no credit and never advance progress. Each subsequent forward crossing of the required gate within ±5 m emits 3, 4, 5, 6 and finally 7. **6 means approach the finish. Only 7 means finished.** A teleport to the last checkpoint can exceed movement credit. There is no server-side recovery message in v1.
+
+### Drawn tracks
+
+The creator of a local race may add `track: {path, name}` to `join`. path is 2–200 points `[x, y]` in metres east and north of track.origin. cleanPath in [route.mjs](route.mjs) rounds it to 0.1 m and rejects paths outside the modelled centre, shorter than 250 m, longer than 3 km or doubling back. The server answers `Pist geçersiz. Yeniden çiz.` and closes. Testnet rooms refuse a track because the contract knows the standard one only.
+
+race:lobby then repeats the cleaned `track`, with trackId `custom` and trackHash = SHA-256 of compact `{"trackId":"custom","path":…}`. Clients rebuild the course with layCourse(path) and must get the same hash. Gates stand about 110 m apart (at least 6), so nextGate runs up to the gate count plus one. race:progress carries `done: true` at the finish on every track. Trap slots stay 3–14 on four of the gates (`rows`). A gate counts within 14 m of its centre. The time limit is 180 s or the length at 6 m/s, whichever is longer. A rematch keeps the track.
 
 Testnet verification failures include the submitted txHash when valid and a reason.
 For retry (RPC, finality or busy) and roster changes, keep the proof for its ordered

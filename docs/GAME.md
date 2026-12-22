@@ -16,3 +16,7 @@ Serbest direksiyon ve mevcut WASD/oklar, Space drift, C arka bakış, Q/E yan ba
 100 enerjiyle başla. Her oyuncu tek tuzak türü ve iki olası konum seçer. Kabul edilen mayın 10, buz 15, bariyer 20 tüketir. Reddedilen tuzağa ücret yok. Mayın kısa yavaşlama, buz geçici kayma, bariyer daraltma uygular. Kendi tuzağın seni de etkiler. Nitro 15 enerji, 2 saniye, 5 saniye bekleme. Sunucu süreleri ve bakiyeyi kontrol eder. Bu değerler test sonrası değişebilir.
 
 Kontrol noktaları arasında görünür ekipman kutuları zorunlu. Bir eşya taşı. Kutu sunucuda tek sefer alınır, 8 sn sonra geri gelir. Sunucu bomba, kalkan veya ücretsiz nitro verir. İlk geçerli talep kazanır. Bomba belirli yarıçapta kısa hız kaybı uygular, kalkan tek darbeyi emer. Aynı olay iki kere işlenmez. F tuşu eşyayı tüketir. Görsel efektler kamera kontrolünü kesmez. Ücretli avantaj yok.
+
+## Pistini çiz
+
+Menüdeki **Pist** satırı Kayseri merkez haritasını açar. İlk dokunuş başlangıcı, sonrakiler ara noktaları ve finişi koyar. Pist, aradaki yolları kendisi izler (250 m – 3 km). Hızlı yarışta oda kuranın pisti herkese gider, tek kişilik yarışta da kullanılır ve tarayıcıda saklanır. Yoldaki mavi oklar rotayı gösterir. Monad Testnet yarışları kontrata yazılı hazır pistte kalır.

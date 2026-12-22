@@ -1,6 +1,6 @@
 import type { StrategyV1, Stock } from './strategy/model';
 export type { StrategyV1 } from './strategy/model';
-import type { Pos } from './track';
+import type { Course, Pos } from './track';
 import type { BikeState } from '../lib/BikeController';
 
 export const traps = {
@@ -30,6 +30,8 @@ export interface Kit {
   move: (prev: BikeState, now: number) => void;
   key: (code: string) => void;
   available: number[];
+  /** Next gate in a race without a server. */
+  next?: number;
   traps: (Pos & { kind: string; active: boolean })[];
   off: () => void;
   read: (now: number) => {
@@ -58,6 +60,7 @@ export interface Adapter {
   network?: boolean;
   count: number;
   deadline: number;
+  course: Course;
   spawn: Pos;
   id: string;
   peer: string;
@@ -72,4 +75,9 @@ export interface Adapter {
   ) => () => void;
   session: (layout: Layout, state: BikeState) => Session;
 }
-export type Connect = (room: string, id: string, peer: string) => Adapter;
+export type Connect = (
+  room: string,
+  id: string,
+  peer: string,
+  course?: Course,
+) => Adapter;

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { Adapter, Layout, Plan } from '../adapter';
-import { gates, slots } from '../track';
+import type { Course } from '../track';
 import { Store } from '../strategy/Store';
 import { planFor } from '../strategy/model';
 export function Planner({
@@ -39,6 +39,7 @@ export function Planner({
 
         <fieldset className="plan" disabled={locked}>
           <Choices
+            course={link.course}
             name={link.id}
             locked={locked}
             plan={plan}
@@ -60,11 +61,13 @@ export function Planner({
 }
 
 export function Choices({
+  course: { gates, slots, rows },
   name,
   locked,
   plan,
   setPlan,
 }: {
+  course: Course;
   name: string;
   locked: boolean;
   plan: Plan;
@@ -77,7 +80,7 @@ export function Choices({
         role="img"
         aria-label="Başlangıçtan finişe, üst şerit sol, alt şerit sağ"
       >
-        {gates.map((_, i) => (
+        {[0, ...rows, gates.length - 1].map((i) => (
           <div key={i}>
             {i === 0 ? (
               'Başlangıç'

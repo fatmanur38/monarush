@@ -7,13 +7,18 @@ import { Sparks, release } from '../effects/visuals';
 import type { Kit } from '../adapter';
 import * as T from 'three';
 import { MercatorCoordinate, type CustomLayerInterface } from 'maplibre-gl';
-import { boxes, gates, pose } from '../track';
+import { pose, type Course } from '../track';
+import { roadGuide } from '../effects/roadGuide';
 
-export function course(kit: Kit): CustomLayerInterface {
+export function course(kit: Kit, track: Course): CustomLayerInterface {
+  const { boxes, gates } = track;
   const scene = new T.Scene(),
     camera = new T.Camera();
-  const checkpoints = arches();
+  const checkpoints = arches(track);
   scene.add(checkpoints.root);
+  // The standard sprint is one straight look ahead. A drawn track has turns.
+  const road = track.custom ? roadGuide(track) : undefined;
+  if (road) scene.add(road.mesh);
   const particles = new Sparks();
   scene.add(particles.mesh);
   const crates = boxes.map((p) => {
@@ -91,7 +96,10 @@ export function course(kit: Kit): CustomLayerInterface {
     const frame = performance.now();
     const delta = last ? (frame - last) / 1000 : 0;
     last = frame;
-    checkpoints.update(feed.next, frame);
+    // Solo races have no feed from the server.
+    const next = kit.next ?? feed.next;
+    checkpoints.update(next, frame);
+    road?.update(next);
     particles.update(delta);
     crates.forEach((item, i) =>
       item.update(now, kit.available[i], i, particles),

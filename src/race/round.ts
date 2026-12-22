@@ -1,7 +1,7 @@
 // @ts-expect-error Shared JS module has no declaration file. Keep its boundary typed here.
 import * as economy from '../../server/strategy.mjs';
-import { sha256 } from '@noble/hashes/sha2';
 import { bytesToHex } from '@noble/hashes/utils';
+import { hash, standard } from './track.ts';
 import { traps } from './adapter.ts';
 import type { Grid, Lobby, StrategyPlan, StrategyV1 } from './protocol.ts';
 import data from '../../server/track.json' with { type: 'json' };
@@ -17,19 +17,22 @@ const localPayload: (
   s: StrategyV1,
   salt: string,
 ) => unknown[] = economy.localPayload;
-const hash = (value: unknown) =>
-  '0x' + bytesToHex(sha256(JSON.stringify(value)));
-export const trackHash = hash(data);
-export function seal(roundId: number, id: string, plan: StrategyPlan) {
+export const { trackHash } = standard;
+export function seal(
+  roundId: number,
+  id: string,
+  plan: StrategyPlan,
+  track = trackHash,
+) {
   const salt = '0x' + bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
   const strategy = strategyOf(plan);
   const { trapType, primarySlot, fallbackSlot } = strategy;
   return {
-    digest: hash(localPayload(roundId, trackHash, id, strategy, salt)),
+    digest: hash(localPayload(roundId, track, id, strategy, salt)),
     choice: { trapType, primarySlot, fallbackSlot, strategy, salt },
   };
 }
-export function validGrid(l: Lobby, g: Grid) {
+export function validGrid(l: Lobby, g: Grid, track = trackHash) {
   if (
     l.rulesVersion === 2 ||
     g.strategies !== undefined ||
@@ -59,8 +62,8 @@ export function validGrid(l: Lobby, g: Grid) {
     l.phase !== 'resolving' ||
     g.mode !== l.mode ||
     g.roundId !== l.roundId ||
-    g.trackHash !== trackHash ||
-    l.trackHash !== trackHash ||
+    g.trackHash !== track ||
+    l.trackHash !== track ||
     (l.mode === 'local'
       ? g.txHash !== null
       : !g.txHash || g.chainRoundId !== l.chainRoundId) ||

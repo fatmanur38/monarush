@@ -1,14 +1,26 @@
 import { traps as types, type Layout } from '../adapter.ts';
-import { boxes, localPosition, crosses, relative, slots } from '../track.ts';
+import {
+  localPosition,
+  crosses,
+  relative,
+  standard,
+  type Course,
+  type Pos,
+} from '../track.ts';
 import type { LocalBus } from '../local';
 import type { BikeState } from '../../lib/BikeController';
 import { MAX_SPEED } from '../../lib/drivePhysics.ts';
 
-function nearBox(s: BikeState, box: (typeof boxes)[number]) {
+function nearBox(s: BikeState, box: Pos) {
   const { along, side } = relative(s, box);
   return Math.hypot(along, side) <= 6;
 }
-export function equipment(link: LocalBus, layout: Layout, s: BikeState) {
+export function equipment(
+  link: LocalBus,
+  layout: Layout,
+  s: BikeState,
+  { boxes, slots }: Course = standard,
+) {
   const available = boxes.map(() => 0);
   const traps = layout.placements.map((t) => ({
     ...slots.find((p) => p.slotId === t.slotId)!,

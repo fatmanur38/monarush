@@ -1,7 +1,7 @@
 import type {Vehicle} from './car';
 import type { Mode, Packet } from '../race/protocol';
 import type { Bump } from './carContact';
-import { gates } from '../race/track.ts';
+import type { CustomTrack } from '../race/track.ts';
 export interface PlayerState {
   lng: number;
   lat: number;
@@ -222,7 +222,10 @@ export class RoomClient {
     if (local.speed && !local.held && now - local.t! < 300) return;
     return { ...local, speed: 0, t: Math.round(now * 10) / 10 };
   }
-  create(name: string, mode?: Mode) {
+  private track?: CustomTrack;
+  /** `track` replaces the standard one in a local race. */
+  create(name: string, mode?: Mode, track?: CustomTrack) {
+    this.track = track && { path: track.path, name: track.name };
     if (!this.local) {
       this.change({
         status: 'error',
@@ -286,6 +289,7 @@ export class RoomClient {
           name: this.name,
           room: this.snapshot.room,
           create,
+          ...(create && this.mode === 'local' && this.track ? { track: this.track } : {}),
           state: this.local,
         }),
       );
@@ -308,7 +312,7 @@ export class RoomClient {
           data.eventId.length <= 64
         ) {
           if (data.type === 'race:start' || data.type === 'race:lobby') this.finished.clear();
-          if (data.type === 'race:progress' && data.nextGate > gates.length)
+          if (data.type === 'race:progress' && data.done)
             this.finished.add(data.playerId);
           for (const fn of this.raceListeners) fn(data);
         }
