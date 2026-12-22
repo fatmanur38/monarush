@@ -39,6 +39,7 @@ interface Section {
   ground: THREE.Group;
   props: THREE.Group;
   nearby: { mesh: THREE.Group; ring: XY[] }[];
+  solids: XY[][];
 }
 
 export class Streetscape {
@@ -49,7 +50,9 @@ export class Streetscape {
   private scene = new THREE.Scene();
   private horizon = skyline();
   private current?: Section;
-  private centre?: { city: THREE.Group; props: THREE.Group; ground: THREE.Group };
+  private centre?: { city: THREE.Group; props: THREE.Group; ground: THREE.Group; solids: XY[][] };
+  private onSolids: (rings: XY[][]) => void;
+  private published: unknown[] = [];
   // The square is fixed. Cache its geometry separately from the moving neighbourhood.
   private renderSquare(x: number, y: number, cityVisible: boolean, groundVisible: boolean) {
     const near = Math.hypot(x + 1050, y + 322) < 525;
@@ -64,6 +67,7 @@ export class Streetscape {
         city: city.build(this.materials),
         props: props.build(this.materials),
         ground: ground.build(this.materials),
+        solids: [...city.solids, ...props.solids],
       };
       this.scene.add(this.centre.city, this.centre.props, this.centre.ground);
     }
@@ -71,11 +75,19 @@ export class Streetscape {
     this.centre.city.visible = near && cityVisible;
     this.centre.props.visible = this.centre.ground.visible = near && groundVisible;
   }
+  // Only what is on screen can be hit.
+  private publishSolids() {
+    const shown = [this.current?.props.visible && this.current.solids, this.centre?.props.visible && this.centre.solids];
+    if (shown.every((s, i) => s === this.published[i])) return;
+    this.published = shown;
+    this.onSolids(shown.flatMap((s) => s || []));
+  }
   private pending?: Generator<void, Section>;
   private dirty = false;
   private removed = false;
 
-  constructor(data: District, map: MlMap) {
+  constructor(data: District, map: MlMap, onSolids: (rings: XY[][]) => void) {
+    this.onSolids = onSolids;
     this.data = data;
     this.roads = roadSegments(data);
     this.materials = {
@@ -135,7 +147,7 @@ export class Streetscape {
     const buildings = city.build(this.materials);
     for (const n of nearby) buildings.add(n.mesh);
     yield;
-    return { center: [x, y], ground: ground.build(this.materials), city: buildings, props: scenery, nearby };
+    return { center: [x, y], ground: ground.build(this.materials), city: buildings, props: scenery, nearby, solids: props.solids };
   }
 
   private release() {
@@ -181,6 +193,7 @@ export class Streetscape {
     this.materials.buildingShade.visible = city.visible;
     for (const { mesh, ring } of nearby) mesh.visible = !between(ring, x, y, camera.position.x, camera.position.y);
     this.renderSquare(x, y, city.visible, ground.visible);
+    this.publishSolids();
     // The aerial tour climbs above the driving fog. Keep haze on the far side
     // of the frame and preserve contrast on objects below the camera.
     const fog = this.scene.fog as THREE.Fog;
@@ -191,7 +204,8 @@ export class Streetscape {
 
   dispose() {
     this.removed = true;
-    if (this.centre) for (const group of Object.values(this.centre)) disposeGroup(group);
+    if (this.centre) for (const group of [this.centre.city, this.centre.props, this.centre.ground]) disposeGroup(group);
+    this.onSolids([]);
     this.pending = undefined;
     this.horizon.geometry.dispose();
     this.horizon.material.dispose();

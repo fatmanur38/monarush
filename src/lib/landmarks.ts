@@ -1,6 +1,6 @@
-import type { XY } from './district';
-import type { StreetMesh } from './streetMesh';
-import { banner, circle, edge, plan } from './squareGeometry';
+import type { XY } from './district.ts';
+import type { StreetMesh } from './streetMesh.ts';
+import { banner, circle, edge, plan } from './squareGeometry.ts';
 
 const cream = '#d4c4ae',
   lead = '#697680',

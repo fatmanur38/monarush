@@ -1,9 +1,9 @@
-import { inSquare } from './squareGeometry';
-import { SHOP_TYPES } from './streetMaterials';
-import { parkedCar } from './parked';
-import { closest, type District, type Segment, type XY } from './district';
-import { StreetMesh } from './streetMesh';
-import { randomSequence } from './streetMaterials';
+import { inSquare } from './squareGeometry.ts';
+import { SHOP_TYPES } from './streetMaterials.ts';
+import { parkedCar } from './parked.ts';
+import { closest, type District, type Segment, type XY } from './district.ts';
+import { StreetMesh } from './streetMesh.ts';
+import { randomSequence } from './streetMaterials.ts';
 
 export function tree(mesh: StreetMesh, p: XY, seed: number, scale = 1) {
   const random = randomSequence(seed);

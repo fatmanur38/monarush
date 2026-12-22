@@ -1,5 +1,5 @@
-import type { Segment } from './district';
-import { StreetMesh } from './streetMesh';
+import type { Segment } from './district.ts';
+import { StreetMesh } from './streetMesh.ts';
 
 /** Lightweight kerbside vehicles. All cars in a block share a draw call. */
 export function parkedCar(mesh: StreetMesh, s: Segment, t: number, d: number, seed: number) {
@@ -18,6 +18,7 @@ export function parkedCar(mesh: StreetMesh, s: Segment, t: number, d: number, se
   const p = (x: number, y: number, z: number): [number, number, number] => [...point(x, y), z];
   // Taper the bumper, shoulder, bonnet and roof independently.
   const half = len / 2;
+  mesh.solids.push([point(-half, -0.9), point(half, -0.9), point(half, 0.9), point(-half, 0.9)]);
   const body = [
     [0.12, 0.77, 0.15, 0.32],
     [0.27, 0.868, 0.019, 0.55],

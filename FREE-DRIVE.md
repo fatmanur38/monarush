@@ -215,7 +215,9 @@ before deploying this local demo.
 - **Roads and buildings** — [`RoadNetwork`](src/lib/roads.ts) uses the local street
   extract in central Kayseri and the vector tile `transportation` layer elsewhere. The
   car snaps to the nearest road on spawn and with **R**, but can leave the road
-  freely. [`Obstacles`](src/lib/obstacles.ts) keeps it out of building footprints.
+  freely. [`Obstacles`](src/lib/obstacles.ts) keeps it out of building
+  footprints, parked cars, trees, posts and fences. The street furniture shapes come
+  from the drawn geometry itself.
 - **Engine sound** — [`engineSound.ts`](src/lib/engineSound.ts) synthesises a
   looped buffer of exhaust firing pulses and revs it by changing playback speed,
   with a manual-gearbox model so the pitch climbs within a gear and dips on each

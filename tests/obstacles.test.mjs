@@ -6,6 +6,14 @@ import { drive, hitWall, stopped } from '../src/lib/drivePhysics.ts';
 import { Obstacles } from '../src/lib/obstacles.ts';
 import { RoadNetwork } from '../src/lib/roads.ts';
 import { plan, replacedBlock } from '../src/lib/squareGeometry.ts';
+import { boulevard } from '../src/lib/boulevard.ts';
+import { roadSegments } from '../src/lib/district.ts';
+import { square as drawSquare } from '../src/lib/meydan.ts';
+import { landmarks } from '../src/lib/landmarks.ts';
+import { parkedCar } from '../src/lib/parked.ts';
+import { StreetMesh } from '../src/lib/streetMesh.ts';
+import { sites } from '../src/lib/billboards/model.ts';
+import { gates, point, pose, lengthMeters } from '../src/race/track.ts';
 
 const dt = 1 / 120;
 const at = (x, y) => ({ lng: 35.5 + x / MX, lat: 38.725 + y / MY });
@@ -29,12 +37,9 @@ function step({ roads, obstacles }, s, keys = {}) {
   roads.maybeRefresh({ getStyle: () => ({ sources: {} }) }, s.lng, s.lat);
   obstacles.maybeRefresh(null, s.lng, s.lat);
   drive(s, { throttle: true, brake: false, handbrake: false, steer: 0, ...keys }, dt);
-  s.lng += (s.speed * dt * Math.sin(s.heading - s.slip)) / MX;
-  s.lat += (s.speed * dt * Math.cos(s.heading - s.slip)) / MY;
-  const wall = obstacles.resolve(s.lng, s.lat, s.heading);
+  const course = s.heading - s.slip;
+  const wall = obstacles.advance(s, (s.speed * dt * Math.sin(course)) / MX, (s.speed * dt * Math.cos(course)) / MY);
   if (!wall) return false;
-  s.lng = wall.lng;
-  s.lat = wall.lat;
   hitWall(s, wall.nx, wall.ny, dt);
   return true;
 }
@@ -126,4 +131,113 @@ test('cars thrown off real Kayseri streets at any angle never end up inside a bu
     }
   }
   assert.ok(contacts > 1000);
+});
+
+const segments = roadSegments(data);
+/** The same furniture the streetscape draws around a position. */
+function scenery(x, y) {
+  const props = new StreetMesh();
+  for (const _ of boulevard(data, segments.filter((s) => {
+    const [[a, b], [c, d]] = [s.a, s.b];
+    const t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / s.len ** 2));
+    return Math.hypot(x - a - t * (c - a), y - b - t * (d - b)) < 310;
+  }), [x, y], new StreetMesh(), props));
+  return props.solids;
+}
+function centreProps() {
+  const mesh = new StreetMesh();
+  landmarks(mesh, new StreetMesh());
+  drawSquare(mesh, new StreetMesh(), data.parks);
+  return mesh.solids;
+}
+
+test('parked cars, thin posts and fences stop a car at any speed', () => {
+  for (const speed of [10, 60, 160]) {
+    const cases = {
+      car: (m) => parkedCar(m, { at: (t, d) => [t, 30 + d] }, 0, 0, 0),
+      post: (m) => m.pole([0, 30], 0, 7, 0.05, 0.05, '#fff'),
+      fence: (m) => m.box([-40, 30], [40, 30], 0.04, 0.87, 0.05, '#fff'),
+    };
+    for (const [name, draw] of Object.entries(cases)) {
+      const w = world({ streets: [road], buildings: [] });
+      const mesh = new StreetMesh();
+      draw(mesh);
+      w.obstacles.setProps(mesh.solids);
+      const s = { ...stopped(0), ...at(0, 10), speed };
+      for (let i = 0; i < 240; i++) step(w, s);
+      const y = localXY(s.lng, s.lat)[1];
+      assert.ok(y > 25 && y < 28, `${name} at ${speed}: ${y}`);
+      for (let i = 0; i < 240; i++) step(w, s, { throttle: false, brake: true });
+      assert.ok(localXY(s.lng, s.lat)[1] < y - 3, name);
+    }
+  }
+});
+
+test('kerbs and overhead beams are not obstacles', () => {
+  const mesh = new StreetMesh();
+  mesh.box([-5, 0], [5, 0], 0.2, -0.1, 0.18, '#fff');
+  mesh.box([-5, 0], [5, 0], 0.2, 5.7, 0.2, '#fff');
+  mesh.pole([0, 0], 5, 2, 0.1, 0.1, '#fff');
+  assert.equal(mesh.solids.length, 0);
+});
+
+test('street furniture never blocks the asphalt or the race course', () => {
+  const w = world(data);
+  const clear = (lng, lat, heading, label) => {
+    w.roads.maybeRefresh(null, lng, lat);
+    w.obstacles.maybeRefresh(null, lng, lat);
+    assert.equal(w.obstacles.resolve(lng, lat, heading), null, label);
+  };
+  const lanes = w.roads.local.filter((s) => s.main && s.len > 30 && !s.tunnel);
+  let count = 0;
+  for (let i = 0; i < 40; i++) {
+    const s = lanes[(i * 31) % lanes.length];
+    const [x, y] = s.at(s.len / 2);
+    const { lng, lat } = at(x, y);
+    if (!inCentre(lng, lat)) continue;
+    const solids = scenery(x, y);
+    count += solids.length;
+    w.obstacles.setProps(solids);
+    for (let t = 5; t < s.len - 5; t += 2) {
+      const p = at(...s.at(t));
+      clear(p.lng, p.lat, Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]), s.name);
+    }
+  }
+  assert.ok(count > 1000);
+  w.obstacles.setGates(gates);
+  for (let d = 0; d <= lengthMeters; d += 20) {
+    const p = point(d);
+    const g = localXY(...Object.values(pose(p)).slice(0, 2));
+    w.obstacles.setProps([...scenery(...g), ...centreProps()]);
+    for (let u = Math.max(0, d - 10); u < Math.min(lengthMeters, d + 10); u++)
+      for (const side of [-2.5, 0, 2.5]) {
+        const q = pose(point(u, side));
+        clear(q.lng, q.lat, q.heading, `course ${u}/${side}`);
+      }
+  }
+  for (const side of [-1.15, 1.15]) {
+    const q = pose(point(-4.5, side));
+    clear(q.lng, q.lat, q.heading, 'grid');
+  }
+});
+
+test('billboard legs and standing race arches are solid', () => {
+  const w = world(data);
+  const touches = (p) => {
+    const { lng, lat } = pose(p);
+    w.roads.maybeRefresh(null, lng, lat);
+    w.obstacles.maybeRefresh(null, lng, lat);
+    return !!w.obstacles.resolve(lng, lat, p.heading);
+  };
+  for (const { position: p, width } of sites) {
+    const turn = -p.heading - 0.47;
+    for (const k of [-1, 1])
+      assert.ok(touches({ ...p, x: p.x + k * width * 0.21 * Math.cos(turn), y: p.y + k * width * 0.21 * Math.sin(turn) }));
+  }
+  const post = point(100, 5.18);
+  assert.equal(touches(post), false);
+  w.obstacles.setGates(gates);
+  assert.equal(touches(post), true);
+  w.obstacles.setGates([]);
+  assert.equal(touches(post), false);
 });

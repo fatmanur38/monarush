@@ -57,6 +57,7 @@ export function Race({
     const { kit } = session;
     let running = false;
     let next = 1;
+    let standing = -1;
     const reset = () => {
       const start = next === 1 ? link.spawn : gates[next - 1];
       Object.assign(s, stopped(), pose(start));
@@ -86,6 +87,11 @@ export function Race({
       const now = Date.now();
       const status = session.read(now);
       next = status.next;
+      // Arches already passed are hidden, so their posts go too.
+      if (next !== standing) {
+        standing = next;
+        bike.obstacles.setGates(gates.slice(Math.max(0, next - 1)));
+      }
       const { finish, rank, other } = status;
       const ms = finish || now - layout.startsAtMs;
       if (finish && running) {
@@ -130,6 +136,7 @@ export function Race({
       session.close();
       window.removeEventListener('keydown', key, true);
       bike.setPaused(true);
+      bike.obstacles.setGates([]);
       if (map.getLayer('sivas')) map.removeLayer('sivas');
     };
   }, [scene, layout, link]);

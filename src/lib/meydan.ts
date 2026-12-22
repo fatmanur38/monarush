@@ -1,14 +1,15 @@
-import { randomSequence } from './streetMaterials';
-import type { XY } from './district';
-import type { StreetMesh } from './streetMesh';
-import { tree } from './boulevard';
-import { banner, circle, edge, plan } from './squareGeometry';
+import { randomSequence } from './streetMaterials.ts';
+import type { XY } from './district.ts';
+import type { StreetMesh } from './streetMesh.ts';
+import { tree } from './boulevard.ts';
+import { banner, circle, edge, plan } from './squareGeometry.ts';
 
 function station(m: StreetMesh) {
   for (const [i, ring] of plan.platforms.entries()) {
     const { at, len } = edge(ring[0], ring[1]);
     const side = i === 0 ? -1 : 1;
     m.polygon(ring, 0.3, '#dfdcce');
+    m.solids.push(ring);
     ring.forEach((p, j) => m.wall(p, ring[(j + 1) % 4], 0, 0.3, '#94928d'));
     m.strip(at(0), at(len), 0.2, 0.313, '#f4c04f', side * 2.35);
     for (let t = 5; t < len - 10; t += 12.5) {

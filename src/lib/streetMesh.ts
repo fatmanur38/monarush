@@ -29,6 +29,12 @@ class Buffer {
  * east/north/up frame. Faces use baked directional shading. */
 export class StreetMesh {
   buffers = new Map<string, Buffer>();
+  /** Footprints of everything drawn at bumper height, for Obstacles. */
+  solids: XY[][] = [];
+
+  private solid(z: number, h: number, ring: () => XY[]) {
+    if (z < 1.2 && z + h > 0.28) this.solids.push(ring());
+  }
 
   private get(name: string) {
     let b = this.buffers.get(name);
@@ -99,6 +105,7 @@ export class StreetMesh {
       [b[0] - x, b[1] - y],
       [a[0] - x, a[1] - y],
     ];
+    this.solid(z, h, () => p);
     for (let i = 0; i < 4; i++) this.wall(p[i], p[(i + 1) % 4], z, z + h, color, [0.82, 0.63, 0.56, 0.73][i]);
     this.strip(a, b, width, z + h, color);
   }
@@ -115,6 +122,13 @@ export class StreetMesh {
   }
 
   pole([x, y]: XY, z: number, h: number, r: number, top: number, color: string, n = 6) {
+    this.solid(z, h, () => {
+      const size = Math.max(r, top);
+      return Array.from({ length: 8 }, (_, j): XY => {
+        const a = (j * Math.PI) / 4;
+        return [x + size * Math.cos(a), y + size * Math.sin(a)];
+      });
+    });
     const buf = this.get('plain');
     const i = buf.position.length / 3;
     for (let j = 0; j <= n; j++) {

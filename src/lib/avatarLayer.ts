@@ -68,7 +68,7 @@ export class AvatarLayer implements CustomLayerInterface {
     this.map = map;
 
     this.scene = new THREE.Scene();
-    if (this.district) this.streets = new Streetscape(this.district, map);
+    if (this.district) this.streets = new Streetscape(this.district, map, (rings) => this.controller.obstacles.setProps(rings));
 
     carLighting(this.scene);
 

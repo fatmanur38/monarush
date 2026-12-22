@@ -1,11 +1,14 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import { areaOf, inCentre, MX, MY, type District, type XY } from './district.ts';
 import type { RoadNetwork } from './roads.ts';
+import { pose, type Pos } from '../race/track.ts';
+import { sites } from './billboards/model.ts';
 import { edge, plan, replacedBlock } from './squareGeometry.ts';
 
 const M_PER_DEG_LAT = 111_320;
 const RADIUS = 0.9; // half the car's width
 const AXLES = [1.35, 0, -1.35]; // three circles cover the 4.5 m body
+const MAX_MOVE = 0.8; // below RADIUS, so a thin fence cannot be skipped
 const REFRESH_DIST = 25;
 const RANGE = 60;
 const TILE_REFRESH_DIST = 140;
@@ -21,7 +24,10 @@ interface Solid {
 }
 /** The same solid in metres around the last refresh point. */
 interface Wall extends Solid {
+  /** A street runs through it. */
   crossed: boolean;
+  /** Street furniture never reaches onto the asphalt. */
+  prop: boolean;
 }
 
 function bounded(rings: XY[][]): Solid {
@@ -43,6 +49,25 @@ function box(a: XY, b: XY, depth: number): XY[] {
   return [at(0, -depth / 2), at(len, -depth / 2), at(len, depth / 2), at(0, depth / 2)];
 }
 
+const toLngLat = ([x, y]: XY): XY => [35.5 + x / MX, 38.725 + y / MY];
+
+/** Two square posts, `spread` either side of a point on the course. */
+function posts(p: Pos, turn: number, spread: number, size: number): Solid[] {
+  const { lng, lat } = pose(p);
+  const mLng = M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
+  const c = Math.cos(turn),
+    s = Math.sin(turn),
+    r = size / 2;
+  return [-spread, spread].map((x) =>
+    bounded([
+      [[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]].map(([u, v]): XY => [
+        lng + (u * c - v * s) / mLng,
+        lat + (u * s + v * c) / M_PER_DEG_LAT,
+      ]),
+    ]),
+  );
+}
+
 /** Closed structures drawn by landmarks.ts and meydan.ts in place of OSM blocks. */
 function squareSolids(): XY[][][] {
   const [mx, my] = plan.monument;
@@ -57,10 +82,14 @@ function squareSolids(): XY[][][] {
   ];
 }
 
-/** Solid buildings near the car. Everything else beside the road is drivable. */
+/** Solid buildings, street furniture and parked cars near the car. The open
+ * ground beside the road is drivable. */
 export class Obstacles {
   private local: Solid[] = [];
   private tiles: Solid[] = [];
+  private props: Solid[] = [];
+  private boards: Solid[] = [];
+  private gates: Solid[] = [];
   private near: Wall[] = [];
   private roads: RoadNetwork;
   private hasLocal: boolean;
@@ -80,8 +109,23 @@ export class Obstacles {
       .filter(([, , , ring]) => Math.abs(areaOf(ring)) >= 3 && !replacedBlock(ring))
       .map(([, , , ring]) => [ring]);
     this.local = [...rings, ...squareSolids()].map((solid) =>
-      bounded(solid.map((ring) => ring.map(([x, y]): XY => [35.5 + x / MX, 38.725 + y / MY]))),
+      bounded(solid.map((ring) => ring.map(toLngLat))),
     );
+    this.boards = sites.flatMap(({ position, width }) =>
+      posts(position, -position.heading - 0.47, width * 0.21, 0.95),
+    );
+  }
+
+  /** Footprints of the scenery on screen, in the district's local metres. */
+  setProps(rings: XY[][]) {
+    this.props = rings.map((ring) => bounded([ring.map(toLngLat)]));
+    this.lat = Infinity;
+  }
+
+  /** Posts of the race arches still standing. */
+  setGates(gates: Pos[]) {
+    this.gates = gates.flatMap((p) => posts(p, -p.heading, 5.18, 0.47));
+    this.lat = Infinity;
   }
 
   maybeRefresh(map: MlMap | null, lng: number, lat: number, now = performance.now()) {
@@ -107,13 +151,15 @@ export class Obstacles {
     this.near = [];
     const dx = RANGE / mLng,
       dy = RANGE / M_PER_DEG_LAT;
-    for (const list of [this.local, this.tiles]) {
+    // Buildings come last, so furniture can never press the car into one.
+    for (const list of [this.props, this.boards, this.gates, this.local, this.tiles]) {
+      const building = list === this.local || list === this.tiles;
       for (const s of list) {
         if (s.west > lng + dx || s.east < lng - dx || s.south > lat + dy || s.north < lat - dy) continue;
         const rings = s.rings.map((ring) =>
           ring.map(([x, y]): XY => [(x - lng) * mLng, (y - lat) * M_PER_DEG_LAT]),
         );
-        this.near.push({ ...bounded(rings), crossed: this.roads.crosses(s.rings) });
+        this.near.push({ ...bounded(rings), crossed: building && this.roads.crosses(s.rings), prop: list === this.props });
       }
     }
   }
@@ -148,7 +194,22 @@ export class Obstacles {
     }
   }
 
-  /** Move the car out of any building it touches. The unit normal points into the wall. */
+  /** Move the car by a step in degrees. Returns the contact normal, if any. */
+  advance(s: { lng: number; lat: number; heading: number }, east: number, north: number) {
+    const parts = Math.max(1, Math.ceil(Math.hypot(east * this.mLng, north * M_PER_DEG_LAT) / MAX_MOVE));
+    for (let i = 0; i < parts; i++) {
+      s.lng += east / parts;
+      s.lat += north / parts;
+      const hit = this.resolve(s.lng, s.lat, s.heading);
+      if (!hit) continue;
+      s.lng = hit.lng;
+      s.lat = hit.lat;
+      return hit;
+    }
+    return null;
+  }
+
+  /** Move the car out of anything solid it touches. The unit normal points into the wall. */
   resolve(lng: number, lat: number, heading: number) {
     let x = (lng - this.lng) * this.mLng,
       y = (lat - this.lat) * M_PER_DEG_LAT;
@@ -213,6 +274,7 @@ export class Obstacles {
       }
     }
     if (!inside && best >= RADIUS) return null;
+    if (wall.prop && !this.roads.edge(this.lng + x / this.mLng, this.lat + y / M_PER_DEG_LAT)) return null;
     const depth = inside ? best + RADIUS : RADIUS - best;
     // Some mapped streets pass under or through a building. Keep them open.
     if (wall.crossed) {

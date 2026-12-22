@@ -34,7 +34,7 @@ export class BikeController {
   private map: MlMap;
   private onMove?: (s: BikeState) => void;
   private road: RoadNetwork;
-  private obstacles: Obstacles;
+  readonly obstacles: Obstacles;
   private engine = new EngineSound();
   private snapped = false;
   private landmark?: [number,number];
@@ -224,15 +224,11 @@ export class BikeController {
       drive(s, input, STEP);
       if (!s.speed) continue;
       const course = s.heading - s.slip;
-      s.lat += s.speed * STEP * Math.cos(course) / M_PER_DEG_LAT;
-      s.lng += s.speed * STEP * Math.sin(course) / mLng;
-      // Pavements, squares and parks are open. Only buildings stop the car.
-      const wall = this.obstacles.resolve(s.lng, s.lat, s.heading);
-      if (wall) {
-        s.lat = wall.lat;
-        s.lng = wall.lng;
-        hitWall(s, wall.nx, wall.ny, STEP);
-      }
+      const north = s.speed * STEP * Math.cos(course) / M_PER_DEG_LAT;
+      const east = s.speed * STEP * Math.sin(course) / mLng;
+      // Pavements, squares and parks are open. Only solid objects stop the car.
+      const wall = this.obstacles.advance(s, east, north);
+      if (wall) hitWall(s, wall.nx, wall.ny, STEP);
     }
 
     if (braking !== s.braking || Math.abs(wheelAngle - s.wheelAngle) > 0.0001) this.map.triggerRepaint();
