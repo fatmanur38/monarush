@@ -34,6 +34,8 @@ export interface Travel {
   vx: number;
   vy: number;
   turn: number;
+  /** Seconds the pose has stood still for want of a packet. */
+  late: number;
 }
 interface Peer extends RemotePose, Travel {
   at: number;
@@ -145,6 +147,11 @@ export class CarContacts {
     const { lead, push } = p;
     // Ease the prediction so a late packet never makes the car jump.
     const ease = 1 - Math.exp(-14 * dt);
+    const waited = travel.late - p.late;
+    lead.x += travel.vx * waited;
+    lead.y += travel.vy * waited;
+    lead.turn += travel.turn * waited;
+    lag += travel.late;
     const half = (travel.turn * lag) / 2,
       c = Math.cos(half),
       s = Math.sin(half);

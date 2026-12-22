@@ -9,7 +9,7 @@ const STEP = 1 / 120;
 const idle = { throttle: false, brake: false, steer: 0, handbrake: false };
 
 /** Two browsers, 60 fps, 10 Hz poses and the given one-way delay between them. */
-function duel(first, second, { oneWay = 60, seconds = 3, keys = [idle, idle], paused = -1 } = {}) {
+function duel(first, second, { oneWay = 60, seconds = 3, keys = [idle, idle], paused = -1, outage = [0, 0] } = {}) {
   const wire = [];
   const cars = [first, second].map(([x, y, heading, speed], i) => {
     const s = { ...stopped(heading), held: i === paused, lng: x / M, lat: y / M, speed };
@@ -27,6 +27,7 @@ function duel(first, second, { oneWay = 60, seconds = 3, keys = [idle, idle], pa
   for (let frame = 0; frame < seconds * 60; frame++) {
     now = (frame * 1000) / 60;
     cars.forEach(({ s }, i) => {
+      if (now >= outage[0] && now < outage[1]) return;
       if (frame % 6 === i * 3) wire.push({ at: now + oneWay, to: 1 - i, pose: { ...s } });
     });
     for (const m of wire.filter((m) => m.at <= now)) {
@@ -38,7 +39,7 @@ function duel(first, second, { oneWay = 60, seconds = 3, keys = [idle, idle], pa
     cars.forEach((car, i) => {
       const { s, contacts, motion } = car;
       const past = motion.read(car.seen, now);
-      contacts.place('peer', past, motion.travel(now), (delay + 2 * oneWay) / 1000, true, now);
+      contacts.place('peer', past, motion.travel(now), (delay + 2 * oneWay) / 1000, motion.reliable?.(now) ?? true, now);
       if (i === paused) return;
       contacts.begin(s, now);
       for (let k = 0; k < 2; k++) {
@@ -127,4 +128,14 @@ test('a report of a hit already felt locally changes nothing', () => {
   assert.equal(s.speed, 12);
   contacts.receive(s, { dx: 0, dy: 8, v: 16, spin: 0 });
   assert.equal(s.speed, 16);
+});
+
+test('following closely never hits a phantom, on arrival or through a dropped connection', () => {
+  const throttle = { ...idle, throttle: true };
+  for (const outage of [[0, 0], [2000, 2300], [2000, 2700]])
+    for (const oneWay of [20, 105]) {
+      const { a, b } = duel([0, 0, 0, 40], [0, 8, 0, 40], { oneWay, seconds: 5, keys: [throttle, throttle], outage });
+      assert.equal(a.bumps + b.bumps, 0, `${outage} at ${oneWay}`);
+      assert.equal(a.s.speed, b.s.speed);
+    }
 });

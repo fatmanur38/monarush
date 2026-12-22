@@ -7,22 +7,26 @@ export const delay = 120;
 export class RemoteMotion {
   private samples: Sample[] = [];
   private lastArrival = -Infinity;
+  private since = Infinity;
 
-  /** Milliseconds since the last packet. */
-  silence(now: number) {
-    return now - this.lastArrival;
+  /** Whether the present position can be predicted well enough for contact.
+   * After a gap the car is drawn where it was, not where it is. */
+  reliable(now: number) {
+    return now - this.lastArrival < 230 && now - this.since > 450;
   }
 
-  /** Measured velocity (m/s, east and north) and turn rate of the pose read at `now`. */
+  /** Measured velocity (m/s, east and north) and turn rate of the pose read at
+   * `now`, and how many seconds that pose has been waiting for the next packet. */
   travel(now: number) {
     const [a, b] = this.samples;
-    if (!b || now - delay - b.at > 240) return { vx: 0, vy: 0, turn: 0 };
+    if (!b || now - delay - b.at > 240) return { vx: 0, vy: 0, turn: 0, late: 0 };
     const seconds = (b.at - a.at) / 1000;
     const turn = b.pose.heading - a.pose.heading;
     return {
       vx: (b.pose.lng - a.pose.lng) * Math.cos(b.pose.lat * Math.PI / 180) * 111320 / seconds,
       vy: (b.pose.lat - a.pose.lat) * 111320 / seconds,
       turn: Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds,
+      late: Math.max(0, now - delay - b.at) / 1000,
     };
   }
 
@@ -38,6 +42,7 @@ export class RemoteMotion {
         (pose.lng - last.pose.lng) * Math.cos(pose.lat * Math.PI / 180),
         pose.lat - last.pose.lat,
       ) * 111320 > 45;
+      if (gap > 230 || !last || jump) this.since = now;
       if (!last || jump || gap > 400) {
         this.samples = [{ at: now, pose }];
         return pose;
