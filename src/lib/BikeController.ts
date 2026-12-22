@@ -38,7 +38,7 @@ export class BikeController {
   private camera: ChaseCamera;
   private cameraHeading = 0;
   private map: MlMap;
-  private onMove?: (s: BikeState) => void;
+  private onMove?: (s: BikeState, at?: number) => void;
   private road: RoadNetwork;
   readonly obstacles: Obstacles;
   readonly contacts = new CarContacts();
@@ -54,7 +54,7 @@ export class BikeController {
     if (paused) this.halt();
   }
 
-  constructor(map: MlMap, start: [number, number], onMove?: (s: BikeState) => void, district?: District, landmark?: [number,number]) {
+  constructor(map: MlMap, start: [number, number], onMove?: (s: BikeState, at?: number) => void, district?: District, landmark?: [number,number]) {
     this.landmark = landmark;
     this.road = new RoadNetwork(district);
     this.obstacles = new Obstacles(this.road, district);
@@ -280,6 +280,7 @@ export class BikeController {
     this.cameraHeading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-9 * dt));
     s.street = this.road.streetAt(s.lng,s.lat,s.heading);
     this.camera.follow(s.lng, s.lat, this.cameraHeading, s.speed, this.keys, dt);
-    this.onMove?.(s);
+    // The physics runs in whole steps, so the pose is a little older than the frame.
+    this.onMove?.(s, this.last - this.elapsed * 1000);
   }
 }

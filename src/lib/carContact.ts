@@ -12,6 +12,8 @@ const FRICTION = 0.3;
 const MAX_SPIN = 3.5;
 const MAX_REVERSE = 7; // drivePhysics does not roll backwards any faster
 const SEND_GAP = 0.16;
+const EASE = 9; // 1/s, how fast a drawn car closes in on its predicted place
+const SNAP = 30; // m, beyond this it was moved, not mispredicted
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 
 export interface Bump {
@@ -45,7 +47,8 @@ interface Peer extends RemotePose, Travel {
   /** Unanswered push (m/s) and how long it has gone unanswered. */
   owed: number;
   owedFor: number;
-  lead: { x: number; y: number; turn: number };
+  /** Where it is drawn, before any expected reaction to a push. */
+  drawn: RemotePose;
   /** Its expected reaction, shown until its own packets confirm it. */
   push: { vx: number; vy: number; spin: number; x: number; y: number; turn: number; age: number };
 }
@@ -138,26 +141,37 @@ export class CarContacts {
         stuck: false,
         owed: 0,
         owedFor: 0,
-        lead: { x: 0, y: 0, turn: 0 },
+        drawn: { lng: NaN, lat: NaN, heading: NaN },
         push: { vx: 0, vy: 0, spin: 0, x: 0, y: 0, turn: 0, age: 1 },
       };
       this.peers.set(id, p);
     }
     const dt = Math.max(0, Math.min(0.1, (now - p.at) / 1000));
-    const { lead, push } = p;
-    // Ease the prediction so a late packet never makes the car jump.
-    const ease = 1 - Math.exp(-14 * dt);
-    const waited = travel.late - p.late;
-    lead.x += travel.vx * waited;
-    lead.y += travel.vy * waited;
-    lead.turn += travel.turn * waited;
+    const { drawn, push } = p;
+    const mLng = M_PER_DEG_LAT * Math.cos((pose.lat * Math.PI) / 180);
+    // Overdue cars slow down; the first overdue frame still ends a normal one.
+    const roll = travel.late && p.late ? Math.max(0, travel.late - p.late) : dt;
     lag += travel.late;
     const half = (travel.turn * lag) / 2,
       c = Math.cos(half),
       s = Math.sin(half);
-    lead.x += ((travel.vx * c + travel.vy * s) * lag - lead.x) * ease;
-    lead.y += ((travel.vy * c - travel.vx * s) * lag - lead.y) * ease;
-    lead.turn += (travel.turn * lag - lead.turn) * ease;
+    const lng = pose.lng + ((travel.vx * c + travel.vy * s) * lag) / mLng,
+      lat = pose.lat + ((travel.vy * c - travel.vx * s) * lag) / M_PER_DEG_LAT,
+      heading = pose.heading + travel.turn * lag;
+    // Roll on at the measured speed and ease out the error of the prediction,
+    // so a correction bends the path instead of moving the car back and forth.
+    const c2 = Math.cos(2 * half),
+      s2 = Math.sin(2 * half);
+    drawn.lng += ((travel.vx * c2 + travel.vy * s2) * roll) / mLng;
+    drawn.lat += ((travel.vy * c2 - travel.vx * s2) * roll) / M_PER_DEG_LAT;
+    drawn.heading += travel.turn * roll;
+    const error = Math.hypot((lng - drawn.lng) * mLng, (lat - drawn.lat) * M_PER_DEG_LAT);
+    if (!(error < SNAP)) Object.assign(drawn, { lng, lat, heading });
+    const ease = 1 - Math.exp(-EASE * dt);
+    drawn.lng += (lng - drawn.lng) * ease;
+    drawn.lat += (lat - drawn.lat) * ease;
+    const off = heading - drawn.heading;
+    drawn.heading += Math.atan2(Math.sin(off), Math.cos(off)) * ease;
     push.age += dt;
     if (pose.held) {
       p.stuck = true;
@@ -184,9 +198,9 @@ export class CarContacts {
     Object.assign(p, travel, {
       at: now,
       solid,
-      lng: pose.lng + (lead.x + push.x) / (M_PER_DEG_LAT * Math.cos((pose.lat * Math.PI) / 180)),
-      lat: pose.lat + (lead.y + push.y) / M_PER_DEG_LAT,
-      heading: pose.heading + lead.turn + push.turn,
+      lng: drawn.lng + push.x / mLng,
+      lat: drawn.lat + push.y / M_PER_DEG_LAT,
+      heading: drawn.heading + push.turn,
     });
     return p;
   }

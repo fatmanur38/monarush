@@ -14,6 +14,8 @@ export interface PlayerState {
   flash?: boolean;
   highBeam?: boolean;
   held?: boolean;
+  /** When this pose was drawn, in ms on the sender's own clock. */
+  t?: number;
 }
 export interface Peer {
   id: string;
@@ -90,8 +92,11 @@ export class RoomClient {
       }),
     );
   }
-  /** Smoothed round trip in ms, about the age of a peer's packet on arrival. */
+  /** Quickest recent round trip in ms, about the age of a peer's quickest
+   * packets. Later ones are recognised by their timestamps, so a passing delay
+   * must not move the other cars. */
   latency = 80;
+  private trips: number[] = [];
   /** Racers past the finish line. Their parked cars must not block it. */
   readonly finished = new Set<string>();
   private bumpListeners = new Set<(bump: Bump) => void>();
@@ -191,8 +196,10 @@ export class RoomClient {
     if(this.local)this.updateLocal(this.local);
     this.change({});
   };
-  updateLocal = (state: PlayerState) => {
+  /** `at` is the moment the pose belongs to, on the performance clock. */
+  updateLocal = (state: PlayerState, at = performance.now()) => {
     this.local = {
+      t: Math.round(at * 10) / 10,
       lng: state.lng,
       lat: state.lat,
       heading: state.heading,
@@ -205,6 +212,16 @@ export class RoomClient {
     };
   };
   getLocal = () => this.local;
+  private sent?: PlayerState;
+  /** The pose to send now. Repeating a moving car's last pose would tell the
+   * others it had stopped, so a short stall of this page sends nothing. */
+  private outgoing() {
+    const { local } = this;
+    if (!local || local !== this.sent) return (this.sent = local ?? undefined);
+    const now = performance.now();
+    if (local.speed && !local.held && now - local.t! < 300) return;
+    return { ...local, speed: 0, t: Math.round(now * 10) / 10 };
+  }
   create(name: string, mode?: Mode) {
     if (!this.local) {
       this.change({
@@ -297,7 +314,10 @@ export class RoomClient {
         }
       } else if (data.type === 'pong') {
         const trip = performance.now() - data.t;
-        if (trip >= 0) this.latency += (Math.min(400, trip) - this.latency) * 0.4;
+        if (trip >= 0) {
+          this.trips = [...this.trips.slice(-7), Math.min(400, trip)];
+          this.latency = Math.min(...this.trips);
+        }
       } else if (data.type === 'bump') {
         for (const fn of this.bumpListeners) fn(data);
       } else if (data.type === 'welcome') {
@@ -316,13 +336,16 @@ export class RoomClient {
         if (this.vehicle === 'linea') this.authorizeCar();
         this.finished.clear();
         let beat = 0;
+        this.trips = [];
+        this.sent = undefined;
         this.timer = setInterval(() => {
+          const state = this.outgoing();
           if (
-            this.local &&
+            state &&
             socket.readyState === WebSocket.OPEN &&
             socket.bufferedAmount < 8192
           )
-            socket.send(JSON.stringify({ type: 'state', state: this.local }));
+            socket.send(JSON.stringify({ type: 'state', state }));
           if (beat++ % 20 === 0) this.ping(socket);
         }, 100);
       } else if (data.type === 'vehicle:challenge' && this.waitingForVehicle && this.access) {

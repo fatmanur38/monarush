@@ -72,7 +72,7 @@ export class RemoteCars {
       }
       const past = item.motion.read(peer.state, now);
       // Packets show where the car was. Draw and hit it where it is by now.
-      const lag = Math.min(0.35, (delay + this.client.latency) / 1000);
+      const lag = Math.min(0.4, (delay + this.client.latency) / 1000);
       const solid = item.motion.reliable(now) && !this.client.finished.has(peer.id);
       const s = { ...past };
       const place = this.contacts.place(peer.id, past, item.motion.travel(now), lag, solid, now);

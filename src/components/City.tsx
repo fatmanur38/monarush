@@ -105,8 +105,8 @@ export default function City({ tools, setTools, vehicle,garage,menu, setMenu, de
       const controller2 = new BikeController(
         map,
         dest.center,
-        (s: BikeState) => {
-          room.updateLocal(s);
+        (s: BikeState, at?: number) => {
+          room.updateLocal(s, at);
           setHonking(s.horn); setFlashing(s.flash);
           if (raceMove) return raceMove();
           setNearSquare(!!district && Math.hypot((s.lng - 35.48785) * 87000, (s.lat - 38.7221) * 111320) < 145);

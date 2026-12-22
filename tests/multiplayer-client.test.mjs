@@ -141,3 +141,17 @@ test('bumps travel between browsers and the round trip is measured',async t=>{
   await new Promise(r=>setTimeout(r,250));
   assert.ok(a.latency<80);
 });
+
+test('a short stall of the page is not reported as a stopped car', async t => {
+  const {a,b} = await fixture(t);
+  a.create('A');
+  const host = await wait(a, s => s.status === 'online');
+  b.join('B', host.room);
+  await wait(b, s => s.status === 'online');
+  const start = performance.now();
+  a.updateLocal({...state, speed:30}, start);
+  const moving = await wait(b, s => s.peers[0]?.state.speed === 30);
+  assert.ok(Math.abs(moving.peers[0].state.t - start) < 0.1);
+  const stopped = await wait(b, s => s.peers[0]?.state.speed === 0);
+  assert.ok(stopped.peers[0].state.t - start >= 300);
+});

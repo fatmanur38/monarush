@@ -77,6 +77,8 @@ test('state validation strips arbitrary fields and normalizes angles',()=>{
   assert.equal(cleanState({...state,speed:Infinity}),null);
   assert.equal(cleanState({...state,wheelAngle:3}),null);
   assert.equal(cleanState(null),null);
+  assert.equal(cleanState({...state,t:1234.5}).t,1234.5);
+  for(const t of ['1',NaN,1e20])assert.equal('t' in cleanState({...state,t}),false);
   assert.deepEqual(cleanState({...state,heading:Math.PI*4,admin:true}),{...state,heading:Math.atan2(Math.sin(Math.PI*4),Math.cos(Math.PI*4))});
 });
 

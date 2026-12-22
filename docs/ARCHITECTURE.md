@@ -11,6 +11,8 @@
 
 Önerilen yeni kodu src/race/, server/race.mjs, contracts/ ve tests/race*.test.mjs altında tut. WebSocket JSON mesajları version=1, roundId, type ve eventId taşır. Eski welcome/joined/state/left akışını bozma. Yeni olaylar race: öneki kullanır. Sunucu göndereni soketten belirler.
 
+`state.t`, konumun gönderenin saatine göre çizildiği andır (ms, isteğe bağlı). Alıcı hızı varış zamanından değil bu alandan hesaplar; ağ dalgalanması diğer araçları titretmez. Alanı göndermeyen eski sayfalar varış zamanıyla çalışmaya devam eder.
+
 | Yön | Olay | Veri |
 |---|---|---|
 | İstemci → sunucu | race:ready | ready, trackId |

@@ -21,6 +21,8 @@ export function cleanState(s, maxSpeed = 150) {
   if (Math.abs(s.lng)>180 || Math.abs(s.lat)>85.051129 || Math.abs(s.speed)>maxSpeed || Math.abs(s.wheelAngle)>1.6) return null;
   return {lng:s.lng,lat:s.lat,heading:Math.atan2(Math.sin(s.heading),Math.cos(s.heading)),speed:s.speed,wheelAngle:s.wheelAngle,braking:!!s.braking,
     ...(sendVehicle(s.vehicle)?{vehicle:s.vehicle}:{}),
+    // The sender's own clock, so the others can tell a late packet from a slow car.
+    ...(Number.isFinite(s.t)&&Math.abs(s.t)<1e13?{t:s.t}:{}),
     ...(s.held===true?{held:true}:{}),...(s.horn===true?{horn:true}:{}),...(s.flash===true?{flash:true,highBeam:s.highBeam===true}:{})};
 }
 

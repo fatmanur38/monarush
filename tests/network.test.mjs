@@ -58,8 +58,6 @@ test('two independent RoomClients race through all six gates and rematch', async
   await until(() =>
     links.every((l) => l.lobby.players.every((p) => p.committed)),
   );
-  const race = multiplayer.rooms.get(code).race;
-  race.deadline = Date.now();
   await until(() => links.every((l) => l.read().layout));
   const grid = a.read().layout;
   assert.equal(grid.strategies[a.id].engine,2);
@@ -89,10 +87,12 @@ test('two independent RoomClients race through all six gates and rematch', async
       await until(() => sessions.every((s) => s.kit.available[0] > Date.now()));
       const owners = sessions.filter((s) => s.kit.read(Date.now()).item);
       assert.equal(owners.length, 1);
+      // The box is random. A second shield cannot be raised over the first.
+      const shielded = owners[0] === sessions[1] && owners[0].kit.read(Date.now()).item.kind === 'shield';
       owners[0].kit.key('KeyF');
       await until(() => owners[0].kit.read(Date.now()).used === 1);
       sessions[1].kit.key('Digit2');
-      await until(() => sessions[1].kit.read(Date.now()).stock.shields === 0);
+      if (!shielded) await until(() => sessions[1].kit.read(Date.now()).stock.shields === 0);
       sessions[0].kit.key('ShiftLeft');
       await until(
         () =>
