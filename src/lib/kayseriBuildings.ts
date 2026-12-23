@@ -1,4 +1,4 @@
-import { inCentre } from './district';
+import { cityCells } from './cityCells';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import type { Feature, Polygon, Position } from 'geojson';
 import { scenePixel, scenePixels } from './kayseriScene';
@@ -80,6 +80,7 @@ export function trackBuildings(map: Map, vehicle: () => { lng: number; lat: numb
   let image: ImageData | undefined;
   let last = map.getCenter();
   let dirty = true;
+  let version = 0;
   let hasFeatures = false;
 
   // Use the actual camera-to-car segment, not the map centre (the camera
@@ -117,15 +118,17 @@ export function trackBuildings(map: Map, vehicle: () => { lng: number; lat: numb
   // single MultiPolygon. Split only the nearby pieces for per-roof styling.
   function refresh() {
     const center = map.getCenter();
+    if (version !== cityCells.version) dirty = true;
     if (!dirty && center.distanceTo(last) < 140) return;
     if (!map.isSourceLoaded('openmaptiles')) return;
     dirty = false;
+    version = cityCells.version;
     last = center;
     for (const id of blocking) map.removeFeatureState({ source: FOOTPRINTS, id });
     blocking.clear();
     previous = '';
     nearby = [];
-    if (detailed && inCentre(center.lng-0.006,center.lat-0.005) && inCentre(center.lng+0.006,center.lat+0.005)) {
+    if (detailed && [-0.006,0,0.006].every(x => [-0.005,0,0.005].every(y => cityCells.covers(center.lng+x,center.lat+y)))) {
       if (hasFeatures) source.setData({type:'FeatureCollection',features:[]});
       hasFeatures=false;
       return;
@@ -138,7 +141,7 @@ export function trackBuildings(map: Map, vehicle: () => { lng: number; lat: numb
       if (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon') continue;
       for (const rings of geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates) {
         const [x, y] = rings[0][0];
-        if (detailed && inCentre(x,y)) continue;
+        if (detailed && cityCells.covers(x,y)) continue;
         if (Math.abs(x - center.lng) > 0.006 || Math.abs(y - center.lat) > 0.005) continue;
         const { roof, palette } = appearance(rings, image);
         // Retain explicit heights. For the generic 5 m value, estimate floors

@@ -3,7 +3,7 @@ import { SHOP_TYPES } from './streetMaterials.ts';
 import { parkedCar } from './parked.ts';
 import { closest, type District, type Segment, type XY } from './district.ts';
 import { StreetMesh } from './streetMesh.ts';
-import { randomSequence } from './streetMaterials.ts';
+import { randomSequence } from './random.ts';
 
 export function tree(mesh: StreetMesh, p: XY, seed: number, scale = 1) {
   const random = randomSequence(seed);
@@ -40,6 +40,16 @@ export function tree(mesh: StreetMesh, p: XY, seed: number, scale = 1) {
   for (let i = 0; i < 12; i++)
     ring.push([p[0] + h * 0.48 + Math.cos(i * 0.524) * r * 1.25, p[1] + h * 0.35 + Math.sin(i * 0.524) * r]);
   mesh.polygon(ring, 0.043, '#192335', 'shade');
+}
+
+function inRing(ring: XY[], [x, y]: XY) {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [u, v] = ring[i],
+      [a, b] = ring[j];
+    if (v > y !== b > y && x < u + ((a - u) * (y - v)) / (b - v)) hit = !hit;
+  }
+  return hit;
 }
 
 function lamp(mesh: StreetMesh, s: Segment, t: number, d: number) {
@@ -90,16 +100,7 @@ export function* boulevard(data: District, roads: Segment[], center: XY, ground:
   const placed: XY[] = [];
   const buildings = data.buildings.filter((b) => near(b[3][0], 215));
   const plaza = inSquare;
-  const insideBlock = ([x, y]: XY) =>
-    buildings.some(([, , , ring]) => {
-      let hit = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [u, v] = ring[i],
-          [a, b] = ring[j];
-        if (v > y !== b > y && x < u + ((a - u) * (y - v)) / (b - v)) hit = !hit;
-      }
-      return hit;
-    });
+  const insideBlock = (p: XY) => buildings.some(([, , , ring]) => inRing(ring, p));
   const free = (p: XY, margin: number, except?: Segment) =>
     !roads.some((r) => r !== except && !r.foot && !r.tunnel && closest(...p, r.a, r.b) < r.half + margin);
   function plant(p: XY) {
@@ -107,9 +108,58 @@ export function* boulevard(data: District, roads: Segment[], center: XY, ground:
     placed.push(p);
     tree(props, p, Math.round(1234 * p[0] + 179 * p[1]));
   }
+  /** Kerbside cars, trees and lamps where people live. Everything stands off
+   * the asphalt, so a race through here has the whole road. */
+  function sideStreet(s: Segment, along: number) {
+    const { at, len, start, half } = s;
+    const clear = (t: number) => t > 6 && t < len - 6;
+    const from = Math.max(0, along - 110),
+      to = Math.min(len, along + 110);
+    for (let t = Math.ceil((from + start) / 6.6) * 6.6 - start; t < to; t += 6.6) {
+      const seed = Math.abs(Math.imul(Math.round((t + start) * 10), 262417) ^ Math.imul(Math.round(s.a[0] * 10), 1723));
+      const d = (seed % 2 ? 1 : -1) * (half + 1.22);
+      const p = at(t, d);
+      if (
+        seed % 7 > 2 ||
+        !clear(t) ||
+        plaza(p) ||
+        !near(p, 92) ||
+        !free(p, 2.4, s) ||
+        placed.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 5) ||
+        [-2.3, 0, 2.3].some((u) => insideBlock(at(t + u, d + Math.sign(d))))
+      )
+        continue;
+      parkedCar(props, s, t, d, seed >> 3);
+      placed.push(p);
+    }
+    for (let t = Math.ceil((from + start) / 13) * 13 - start; t < to; t += 13) {
+      const n = Math.round((t + start) / 13);
+      const d = (n % 2 ? 1 : -1) * (half + 1.25);
+      const p = at(t, d);
+      if (t < 4 || t > len - 4 || plaza(p) || !near(p, 120) || !free(p, 0.5, s) || insideBlock(p)) continue;
+      if (placed.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3.4)) continue;
+      if (n % 4) plant(p);
+      else lamp(props, s, t, d);
+    }
+  }
   for (const ring of data.parks)
     if (ring.some((p) => near(p, 280))) ground.polygon(ring, -0.21, '#ffffff', 'grass');
   for (const p of data.trees) if (!plaza(p)) plant(p);
+  // Few park trees are mapped one by one. Scatter the rest on a loose grid.
+  for (const ring of data.parks) {
+    const xs = ring.map((p) => p[0]),
+      ys = ring.map((p) => p[1]);
+    const from = (values: number[], c: number) => Math.ceil(Math.max(Math.min(...values), c - 100) / 11);
+    const to = (values: number[], c: number) => Math.min(Math.max(...values), c + 100) / 11;
+    for (let i = from(xs, x); i <= to(xs, x); i++)
+      for (let j = from(ys, y); j <= to(ys, y); j++) {
+        const seed = Math.abs(Math.imul(i, 73856093) ^ Math.imul(j, 19349663));
+        if (seed % 5 < 2) continue;
+        const p: XY = [i * 11 + (seed % 61) / 10 - 3, j * 11 + (seed % 53) / 10 - 2.6];
+        if (!plaza(p) && near(p, 100) && inRing(ring, p) && !insideBlock(p)) plant(p);
+      }
+    yield;
+  }
   for (const s of roads) {
     yield;
     const { a, b, at, len, start, half, width, main, foot, track, count, tunnel } = s;
@@ -159,7 +209,10 @@ export function* boulevard(data: District, roads: Segment[], center: XY, ground:
       ground.strip(p, q, 0.18, z + 0.004, '#424549', d - side * 0.09);
       if (main) ground.strip(p, q, 0.106, z + 0.009, '#e9e5d7', d - side * 0.285);
     }
-    if (!main && s.kind !== 'tertiary') continue;
+    if (!main && s.kind !== 'tertiary') {
+      if (s.kind !== 'service') sideStreet(s, along);
+      continue;
+    }
     for (let i = 1; i < count; i++) {
       const d = (i * width) / count - half;
       for (let t = Math.ceil((lo + start) / 8) * 8 - start; t + 0.3 < hi; t += 8) {

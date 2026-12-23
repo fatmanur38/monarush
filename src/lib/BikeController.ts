@@ -1,4 +1,5 @@
-import { inCentre, type District } from './district';
+import { cityCells } from './cityCells';
+import type { District } from './district';
 import type { Map as MlMap } from 'maplibre-gl';
 import { ChaseCamera } from './chaseCamera';
 import { RoadNetwork } from './roads';
@@ -244,7 +245,7 @@ export class BikeController {
   private step(dt: number) {
     const s = this.state;
     // A neighbouring tile can arrive before the selected street's tile.
-    if (!this.snapped && !(this.road.local && inCentre(s.lng,s.lat)) && !this.map.isSourceLoaded('openmaptiles')) return;
+    if (!this.snapped && !(this.road.local && cityCells.covers(s.lng,s.lat)) && !this.map.isSourceLoaded('openmaptiles')) return;
     this.road.maybeRefresh(this.map, s.lng, s.lat);
     if (!this.snapped) this.alignToRoad();
     this.obstacles.maybeRefresh(this.map, s.lng, s.lat);

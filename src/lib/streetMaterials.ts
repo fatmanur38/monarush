@@ -1,3 +1,4 @@
+import { randomSequence } from './random.ts';
 import * as THREE from 'three';
 
 type Brush = CanvasRenderingContext2D;
@@ -14,12 +15,7 @@ export function pattern(w: number, h: number, draw: (ctx: Brush) => void) {
   return map;
 }
 
-export function randomSequence(seed: number) {
-  return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) | 0;
-    return (seed >>> 0) / 4294967296;
-  };
-}
+export { randomSequence };
 
 export function grain(c: Brush, strength: number) {
   const { width: w, height: h } = c.canvas;

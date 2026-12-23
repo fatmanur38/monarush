@@ -15,6 +15,12 @@ export const MY = 111320;
 export const localXY = (lng: number, lat: number): XY => [(lng - 35.5) * MX, (lat - 38.725) * MY];
 export const inCentre = (lng: number, lat: number) => lng > 35.475 && lng < 35.518 && lat > 38.717 && lat < 38.739;
 
+export const inCentreXY = (x: number, y: number) => inCentre(35.5 + x / MX, 38.725 + y / MY);
+
+/** Side of the squares that hold the rest of the city, in metres. */
+export const CELL = 1000;
+export const cellOf = (x: number, y: number) => Math.floor(x / CELL) + '_' + Math.floor(y / CELL);
+
 let loaded: Promise<District | undefined> | undefined;
 export function loadDistrict() {
   return (loaded ??= fetch(import.meta.env.BASE_URL + 'kayseri-centre.json')

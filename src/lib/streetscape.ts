@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import type { Map as MlMap } from 'maplibre-gl';
 import { buildBlock } from './blocks';
 import { boulevard } from './boulevard';
-import { closest, inCentre, localXY, roadSegments, type District, type Segment, type XY } from './district';
+import { cityCells } from './cityCells';
+import { closest, localXY, roadSegments, type District, type Segment, type XY } from './district';
 import { scenePixels } from './kayseriScene';
 import { KAYSERI_IMAGE } from './kayseriImagery';
 import { WALLS } from './buildings';
@@ -46,6 +47,8 @@ export class Streetscape {
   private materials: Record<string, THREE.MeshBasicMaterial>;
   private roads: Segment[];
   private data: District;
+  private centreData: District;
+  private version = 0;
   private pixels?: ImageData;
   private scene = new THREE.Scene();
   private horizon = skyline();
@@ -88,7 +91,7 @@ export class Streetscape {
 
   constructor(data: District, map: MlMap, onSolids: (rings: XY[][]) => void) {
     this.onSolids = onSolids;
-    this.data = data;
+    this.data = this.centreData = data;
     this.roads = roadSegments(data);
     this.materials = {
       ...streetMaterials(),
@@ -121,26 +124,43 @@ export class Streetscape {
       });
   }
 
+  /** Join the centre and the loaded cells. Their shops have no signs of their own. */
+  private join() {
+    this.version = cityCells.version;
+    const parts = [this.centreData, ...cityCells.parts.map((c) => c.data)];
+    this.data = {
+      ...this.centreData,
+      buildings: parts.flatMap((d) => d.buildings),
+      streets: parts.flatMap((d) => d.streets),
+      stops: parts.flatMap((d) => d.stops),
+      parks: parts.flatMap((d) => d.parks),
+      trees: parts.flatMap((d) => d.trees),
+    };
+    this.roads = [...roadSegments(this.centreData), ...cityCells.parts.flatMap((c) => c.segments)];
+    this.dirty = true;
+  }
+
   // Keep drawing the last complete neighbourhood during generation.
   private *build(x: number, y: number): Generator<void, Section> {
+    const { data } = this;
     const roads = this.roads.filter((s) => closest(x, y, s.a, s.b) < 310);
     const ground = new StreetMesh(),
       city = new StreetMesh(),
       props = new StreetMesh();
     const nearby: Section['nearby'] = [];
     const pixels = this.pixels;
-    yield* boulevard(this.data, roads, [x, y], ground, props);
+    yield* boulevard(data, roads, [x, y], ground, props);
     yield;
     const scenery = props.build(this.materials);
     yield;
     let count = 0;
-    for (const block of this.data.buildings) {
+    for (const block of data.buildings) {
       const ring = block[3];
       const distance = Math.hypot(ring[0][0] - x, ring[0][1] - y);
       if (distance > 315 || replacedBlock(ring)) continue;
       const local = distance < 112;
       const geom = local ? new StreetMesh() : city;
-      buildBlock(geom, ground, this.data, roads, block, distance, pixels);
+      buildBlock(geom, ground, data, roads, block, distance, pixels);
       if (local) nearby.push({ mesh: geom.build(this.materials), ring });
       if (++count % 10 === 0) yield;
     }
@@ -161,6 +181,8 @@ export class Streetscape {
 
   render(map: MlMap, renderer: THREE.WebGLRenderer, camera: THREE.Camera, lng: number, lat: number) {
     const [x, y] = localXY(lng, lat);
+    cityCells.update(x, y);
+    if (this.version !== cityCells.version) this.join();
     const dist = this.current ? Math.hypot(x - this.current.center[0], y - this.current.center[1]) : Infinity;
     if (!this.pending && (this.dirty || dist > 44)) {
       this.dirty = false;
@@ -185,7 +207,7 @@ export class Streetscape {
     this.scene.position.set(-x, -y, 0);
     this.horizon.position.copy(camera.position).sub(this.scene.position);
     ground.visible =
-      inCentre(lng, lat) &&
+      cityCells.covers(lng, lat) &&
       !!map.getLayer(KAYSERI_IMAGE) &&
       map.getLayoutProperty(KAYSERI_IMAGE, 'visibility') !== 'none';
     props.visible = ground.visible;

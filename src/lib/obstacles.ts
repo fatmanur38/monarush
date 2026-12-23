@@ -1,5 +1,6 @@
 import type { Map as MlMap } from 'maplibre-gl';
-import { areaOf, inCentre, MX, MY, type District, type XY } from './district.ts';
+import { cityCells } from './cityCells.ts';
+import { areaOf, MX, MY, type Block, type District, type XY } from './district.ts';
 import type { RoadNetwork } from './roads.ts';
 import { pose, type Pos } from '../race/track.ts';
 import { sites } from './billboards/model.ts';
@@ -51,6 +52,11 @@ function box(a: XY, b: XY, depth: number): XY[] {
 
 const toLngLat = ([x, y]: XY): XY => [35.5 + x / MX, 38.725 + y / MY];
 
+const blocks = (buildings: Block[]) =>
+  buildings
+    .filter(([, , , ring]) => Math.abs(areaOf(ring)) >= 3)
+    .map(([, , , ring]) => bounded([ring.map(toLngLat)]));
+
 /** Two square posts, `spread` either side of a point on the course. */
 function posts(p: Pos, turn: number, spread: number, size: number): Solid[] {
   const { lng, lat } = pose(p);
@@ -92,6 +98,8 @@ export class Obstacles {
   private gates: Solid[] = [];
   private near: Wall[] = [];
   private roads: RoadNetwork;
+  private centre: Solid[] = [];
+  private version = 0;
   private hasLocal: boolean;
   private lng = Infinity;
   private lat = Infinity;
@@ -105,12 +113,11 @@ export class Obstacles {
     this.roads = roads;
     this.hasLocal = !!data;
     if (!data) return;
-    const rings = data.buildings
-      .filter(([, , , ring]) => Math.abs(areaOf(ring)) >= 3 && !replacedBlock(ring))
-      .map(([, , , ring]) => [ring]);
-    this.local = [...rings, ...squareSolids()].map((solid) =>
-      bounded(solid.map((ring) => ring.map(toLngLat))),
-    );
+    this.centre = [
+      ...blocks(data.buildings.filter(([, , , ring]) => !replacedBlock(ring))),
+      ...squareSolids().map((solid) => bounded(solid.map((ring) => ring.map(toLngLat)))),
+    ];
+    this.local = this.centre;
     this.boards = sites.flatMap(({ position, width }) =>
       posts(position, -position.heading - 0.47, width * 0.21, 0.95),
     );
@@ -133,8 +140,16 @@ export class Obstacles {
     const moved = (x: number, y: number) => Math.hypot((lng - x) * mLng, (lat - y) * M_PER_DEG_LAT);
     const margin = 0.004;
     const covered =
-      this.hasLocal && inCentre(lng - margin, lat - margin) && inCentre(lng + margin, lat + margin);
+      this.hasLocal &&
+      [-margin, 0, margin].every((x) => [-margin, 0, margin].every((y) => cityCells.covers(lng + x, lat + y)));
     let changed = false;
+    if (this.hasLocal && this.version !== cityCells.version) {
+      this.version = cityCells.version;
+      this.local = [...this.centre, ...cityCells.parts.flatMap(({ data }) => blocks(data.buildings))];
+      // Drop tile buildings that a new cell now draws itself.
+      this.tiles = this.tiles.filter(({ rings }) => !cityCells.covers(...rings[0][0]));
+      changed = true;
+    }
     if (
       map &&
       !covered &&
@@ -186,7 +201,7 @@ export class Obstacles {
       const polygons = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
       for (const rings of polygons) {
         const [x, y] = rings[0][0];
-        if (this.hasLocal && inCentre(x, y)) continue;
+        if (this.hasLocal && cityCells.covers(x, y)) continue;
         const s = bounded(rings as XY[][]);
         if (s.west > lng + dx || s.east < lng - dx || s.south > lat + dy || s.north < lat - dy) continue;
         this.tiles.push(s);

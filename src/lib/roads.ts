@@ -1,4 +1,5 @@
-import { closest, inCentre, localXY, roadSegments, type District, type Segment } from './district.ts';
+import { cityCells } from './cityCells.ts';
+import { closest, localXY, roadSegments, type District, type Segment } from './district.ts';
 import type { Map as MlMap } from 'maplibre-gl';
 
 /**
@@ -87,6 +88,8 @@ export class RoadNetwork {
   constructor(data?: District) {
     if (data) this.local = roadSegments(data).filter((s) => !s.track && !s.foot);
   }
+  private version = 0;
+  private streets?: Segment[];
   private segs: Seg[] = [];
   private nearby: Seg[] = [];
   private originLng = 0;
@@ -115,15 +118,21 @@ export class RoadNetwork {
   /** Re-query roads if the car has wandered far from the last refresh point. */
   maybeRefresh(map: MlMap, lng: number, lat: number) {
     const far = Math.hypot((lng - this.originLng) * this.mLng, (lat - this.originLat) * this.mLat) > REFRESH_DIST;
-    if (!far && this.segs.length) return;
+    if (!far && this.segs.length && this.version === cityCells.version) return;
     this.refresh(map, lng, lat);
   }
 
   refresh(map: MlMap, lng: number, lat: number) {
-    if (this.local && inCentre(lng, lat)) {
+    if (this.local && (!this.streets || this.version !== cityCells.version))
+      this.streets = [
+        ...this.local,
+        ...cityCells.parts.flatMap(({ segments }) => segments.filter((s) => !s.track && !s.foot)),
+      ];
+    this.version = cityCells.version;
+    if (this.streets && cityCells.covers(lng, lat)) {
       const [x, y] = localXY(lng, lat);
       const local: Seg[] = [];
-      for (const s of this.local) {
+      for (const s of this.streets) {
         if (closest(x, y, s.a, s.b) > 100) continue;
         // Use the same width as the asphalt. Allow the tyres to touch
         // the kerb but keep most of the car inside the road.

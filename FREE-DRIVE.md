@@ -13,7 +13,7 @@ Start on **İstasyon Caddesi in Kayseri**. Use **Konuma git** to switch to
 Sivas Bulvarı, Fuzuli Caddesi, Kocasinan Bulvarı or Cumhuriyet Meydanı. Choose **← Küre**
 to pick a location anywhere on Earth.
 
-The **Haziran 2026** view adds street-level scenery in central Kayseri.
+The **Haziran 2026** view adds street-level scenery across Kayseri.
 The car, buildings, tram tracks and lane widths use the same metre scale.
 Press **E** to look at the shops or drag to inspect the skyline.
 
@@ -113,8 +113,8 @@ The detailed area spans 35.475–35.518° E and 38.717–38.739° N, about 9 km�
 The [district extract](public/kayseri-centre.json) contains 5,027 building
 outlines and 1,604 ways including roads, paths and tram lines. The driving
 controller and renderer share this road geometry. Road widths are estimates
-based on lane counts and road type. Outside the area the game uses
-OpenFreeMap tiles.
+based on lane counts and road type. Outside it, the rest of Kayseri loads in
+cells (below), and everywhere else uses OpenFreeMap tiles.
 
 Only 69 buildings in this extract have a floor count and 9 have an explicit
 height. The game prefers recorded heights, then floor counts, and estimates
@@ -161,6 +161,23 @@ To regenerate `src/lib/horizon.json`, download the Terrarium tiles from
 `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/10/{x}/{y}.png`
 for x = 611–614 and y = 391–393 into a folder as `{x}-{y}.png`.
 Install NumPy and rasterio, then run `python3 scripts/horizon.py path/to/folder`.
+
+### The rest of Kayseri
+
+[public/kayseri/](public/kayseri/index.json) holds 35.32–35.65° E and
+38.62–38.83° N outside the centre as 1 km cells. [`cityCells`](src/lib/cityCells.ts)
+loads those within 900 m of the car, so the whole city never downloads at once.
+OpenStreetMap has 32,068 building outlines there, and about half of the
+residential street length has none. [scripts/city.mjs](scripts/city.mjs)
+adds 60,517 **invented** homes along dense residential streets that have room.
+They are plausible, not surveyed. They are generated once, so every player
+sees and hits the same walls. The last `invented` buildings of each cell are
+these. Trees, lamps and parked cars on side streets are illustrative too, and
+always stand off the asphalt.
+
+The data is © OpenStreetMap contributors under ODbL 1.0. To refresh it, export
+the query at the top of the script for each quarter of the area and run
+`node --experimental-strip-types scripts/city.mjs <files>`.
 
 ### Kayseri imagery
 
@@ -213,7 +230,7 @@ before deploying this local demo.
   rear grip control the slip angle. The model draws on the distinction between
   longitudinal and lateral forces in [Car Physics for Games](https://rsms.me/etc/car-physics/).
 - **Roads and buildings** — [`RoadNetwork`](src/lib/roads.ts) uses the local street
-  extract in central Kayseri and the vector tile `transportation` layer elsewhere. The
+  extracts in Kayseri and the vector tile `transportation` layer elsewhere. The
   car snaps to the nearest road on spawn and with **R**, but can leave the road
   freely. [`Obstacles`](src/lib/obstacles.ts) keeps it out of building
   footprints, parked cars, trees, posts and fences. The street furniture shapes come

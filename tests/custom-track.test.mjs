@@ -9,6 +9,9 @@ import { trackHash } from '../server/chaos.mjs';
 import { createGameServer } from '../server/index.mjs';
 import { RoadNetwork } from '../src/lib/roads.ts';
 import { Obstacles } from '../src/lib/obstacles.ts';
+import { boulevard } from '../src/lib/boulevard.ts';
+import { closest, roadSegments } from '../src/lib/district.ts';
+import { StreetMesh } from '../src/lib/streetMesh.ts';
 import { RoomClient } from '../src/lib/multiplayer.ts';
 import { Network } from '../src/race/network.ts';
 import { RoadGraph, simplify } from '../src/race/roadGraph.ts';
@@ -40,6 +43,7 @@ test('only sensible paths are accepted, and cleaning is repeatable', () => {
 
 test('tracks between random places follow open streets with room for the arches', () => {
   const roads = new RoadNetwork(district), obstacles = new Obstacles(roads, district);
+  const segments = roadSegments(district);
   let seed = 11, made = 0;
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   for (let i = 0; i < 60; i++) {
@@ -51,12 +55,21 @@ test('tracks between random places follow open streets with room for the arches'
     assert.ok(JSON.stringify(course.path).length < 3000, 'fits in one message');
     assert.ok(course.marks.every((d, k) => !k || d - course.marks[k - 1] > 25), String(course.marks));
     assert.ok(new Set(course.rows).size === 4 && course.rows[0] > 0 && course.rows[3] < course.gates.length - 1);
-    for (const p of [...Array.from({ length: course.length / 4 }, (_, k) => course.at(20 + k * 4)), ...Array.from({ length: 10 }, (_, k) => course.grid(k))]) {
+    let drawnAt;
+    for (const p of [...Array.from({ length: 10 }, (_, k) => course.grid(k)), ...Array.from({ length: course.length / 4 }, (_, k) => course.at(20 + k * 4))]) {
+      // Kerbside cars and trees too, on every fourth track.
+      if (i % 4 === 0 && !(drawnAt && Math.hypot(p.x - drawnAt.x, p.y - drawnAt.y) < 40)) {
+        drawnAt = p;
+        const props = new StreetMesh();
+        const near = segments.filter((s) => closest(p.x, p.y, s.a, s.b) < 200);
+        for (const _ of boulevard(district, near, [p.x, p.y], new StreetMesh(), props));
+        obstacles.setProps(props.solids);
+      } else if (i % 4) obstacles.setProps([]);
       const { lng, lat, heading } = pose(p);
       roads.maybeRefresh(null, lng, lat);
       obstacles.maybeRefresh(null, lng, lat);
       assert.ok(!roads.edge(lng, lat));
-      assert.equal(obstacles.resolve(lng, lat, heading), null);
+      assert.equal(obstacles.resolve(lng, lat, heading), null, `track ${i} at ${p.x}, ${p.y}`);
     }
   }
   assert.ok(made > 20, String(made));
